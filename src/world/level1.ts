@@ -8,7 +8,7 @@ import { audio } from '../core/audio';
 import { Walker, type Circle } from '../core/walker';
 import { Confetti, Fireworks, Glitter, toon, vibrate } from '../core/gfx';
 import { FERRERIES, FERRERIES_MEET, FERRERIES_CHATTER, FERRERIES_BYE } from '../data/story';
-import { buildFerreries, animateCrowd, FerreriesWorld, type TownDressing } from './ferreries';
+import { buildFerreries, animateCrowd, FerreriesWorld, PINES, SAND, type TownDressing } from './ferreries';
 import { boneAnchor, rigPost, carryHand } from '../entities/rig';
 import { makePerson, makeDonkey, animatePerson, Person, Donkey, Merger, G, type PersonLook } from '../entities/models';
 import { Particles } from '../entities/fx';
@@ -913,7 +913,7 @@ export class Level1 implements Level {
         ? // (le busca por sus ubicaciones; la del Barça, como siempre, ayuda a que la gente se acuerde)
           this.gasStep === 0
             ? ['¿Uno con la del Barça? Hace nada estaba delante del Feymar, en la otra punta de la calle mayor.', '¿El de la ubicación? Eso es la calle mayor, hacia el final, donde el Feymar.']
-            : ['El de la del Barça se ha ido a por un bocata. Con patatas, eh.', 'Lo he visto con un bocata en la mano, al lado del Sa Font.']
+            : ['El de la del Barça se ha ido a por un bocata, al lado del Sa Font. Con patatas, eh.', 'Lo he visto con un bocata en la mano, al lado del Sa Font.']
         : this.gunQuest === 1
           ? // (con el encargo de la pistola: el puesto, no Sa Font)
             ['¿Pistolas? Al final de la calle, el de los cubos rosas.', 'El de las pistolas de agua está al final de la calle mayor, con el toldo de rayas.']
@@ -1303,7 +1303,8 @@ export class Level1 implements Level {
       const dx = tx - mp.x, dz = tz - mp.z, d = Math.hypot(dx, dz);
       const moving = d > 0.25;
       if (moving) {
-        const step = Math.min(d, dt * (d > 2 ? 6 : 4.2));
+        // (5.0.0) En el cap. 9, más rápido: rezagado, quedaba entre la cámara y ella (el cap. 1, como lo jugó)
+        const step = Math.min(d, dt * (this.V.findFirst ? (d > 2 ? 8 : 6) : d > 2 ? 6 : 4.2));
         mp.x += (dx / d) * step;
         mp.z += (dz / d) * step;
       }
@@ -1355,7 +1356,21 @@ export class Level1 implements Level {
         const q = s.d.root.position;
         const t = Math.max(0, Math.min(1, ((q.x - a.x) * abx + (q.z - a.z) * abz) / L2));
         const d = Math.hypot(a.x + abx * t - q.x, a.z + abz * t - q.z);
-        s.d.root.visible = !(scene && d < 1.6);
+        // Paseando, también: el que pasa pegado a la cámara por delante de Azul (en la primera mitad del camino
+        // cámara–Azul) se esconde; los que están cerca de ella se siguen viendo, que son los que embisten
+        const dc = Math.hypot(q.x - a.x, q.z - a.z);
+        // (y el que está pegado a la cámara, aunque no tape a Azul: de cerca, su cuerpo era media pantalla color arena)
+        const nearCam = (t < 0.6 && dc < 3 && d < 1.2) || dc < 2.2;
+        // (5.0.0) El cap. 1 ya está jugado: allí, como en la versión que jugó
+        if (!this.V.findFirst) s.d.root.visible = !(scene && d < 1.6);
+        else s.d.root.visible = !(scene ? d < 1.6 || dc < 2.8 : nearCam);
+        // El «!» se dibuja por encima de todo: pegado a la cámara ocupaba un cuarto de la pantalla. Cerca, más
+        // pequeño; muy cerca, nada
+        if (s.alert.visible && this.V.findFirst) {
+          const da = Math.hypot(q.x - a.x, q.y + 3.6 - a.y, q.z - a.z);
+          if (da < 2.5) s.alert.visible = false;
+          else if (da < 5) s.alert.scale.multiplyScalar(da / 5);
+        }
       }
     }
     if (this.pet) {
@@ -1637,6 +1652,19 @@ export class Level1 implements Level {
     const c = this.world.marcPos;
     this.walker.facing = Math.atan2(c.x - pp.x, c.z - pp.z);
     this.carme.root.rotation.y = Math.atan2(pp.x - c.x, pp.z - c.z);
+    // La cámara, por detrás de ella pero sin estar encima de la arena de la plaza ni junto al pino: si no, media
+    // pantalla era una mancha lisa color arena (el suelo de los ases o el banco de piedra del pino)
+    let best = this.walker.facing, bestS = -Infinity;
+    for (const da of [0, 0.3, -0.3, 0.6, -0.6, 0.9, -0.9, 1.2, -1.2, 1.5, -1.5]) {
+      const y = this.walker.facing + da;
+      const cx = pp.x - Math.sin(y) * 3.8, cz = pp.z - Math.cos(y) * 3.8;
+      const sand = Math.hypot((cx - SAND.x) / SAND.rx, (cz - SAND.z) / SAND.rz);
+      const pine = Math.min(...PINES.map(([px, pz]) => Math.hypot(cx - px, cz - pz)));
+      const ok = sand > 1.08 && pine > 3;
+      const sc = (ok ? 10 : 0) + Math.min(sand, 1.3) + Math.min(pine, 3) * 0.3 - Math.abs(da) * 0.5;
+      if (sc > bestS) { bestS = sc; best = y; }
+    }
+    if (this.V.findFirst) this.walker.yaw = best; // (en el cap. 1, como lo jugó)
     this.updateHud();
   }
 
@@ -1776,6 +1804,9 @@ export class Level1 implements Level {
     if (this.stage !== 'returnTofol') return;
     this.busy = false;
     this.stage = 'toFont';
+    // (5.0.0) La cámara, mirando ya hacia Sa Font: se quedaba contra la pared del Es Pla, con el altavoz delante
+    const pp = this.player.root.position, fp = this.world.marcPos;
+    this.walker.yaw = Math.atan2(fp.x - pp.x, fp.z - pp.z);
     this.updateHud();
     later(() => this.stage === 'toFont' && bark('Gas', this.V.findFirst!.lines.toFont), 600);
   }

@@ -341,6 +341,10 @@ function table(m: Merger, x: number, z: number, colliders: Box2[], r: () => numb
 }
 
 const MARC = new THREE.Vector3(-5.2, 0, 21.6);
+/** Los dos pinos de la plaza, con su banco de piedra redondo alrededor. */
+export const PINES: [number, number][] = [[-8.2, 20.4], [8.5, 22.4]];
+/** La arena de la plaza, donde saltan los ases (una elipse). */
+export const SAND = { x: 0, z: 14, rx: 8, rz: 6.8 };
 // Sol de las 11 de la mañana a finales de agosto: alto (unos 55°) y desde el sureste
 const MORNING_DIR = new THREE.Vector3(-0.55, 1.1, 0.35).normalize();
 
@@ -519,7 +523,7 @@ export function buildFerreries(scene: THREE.Scene, town?: TownDressing): Ferreri
 
   // Pinos en la plaza y bancos
   // (lejos de las fachadas de los lados, que tienen puertas a 12 m del centro)
-  for (const [px, pz] of [[-8.2, 20.4], [8.5, 22.4]]) {
+  for (const [px, pz] of PINES) {
     m.add(G.cyl, 0x6b4a30, px, 1.8, pz, 0, 0, 0.05, 0.5, 3.6, 0.5);
     m.add(G.sphere, 0x3d6b3a, px, 4.5, pz, 0, 0, 0, 4.4, 2.2, 4.4);
     m.add(G.sphere, 0x4a7d44, px + 0.6, 5.3, pz - 0.4, 0, 0, 0, 3, 1.6, 3);
@@ -541,8 +545,8 @@ export function buildFerreries(scene: THREE.Scene, town?: TownDressing): Ferreri
   hdb?.finish(group);
   // Arena en la plaza, donde saltan los ases
   const sand = new THREE.Mesh(new THREE.CircleGeometry(1, 40).rotateX(-Math.PI / 2), toon({ color: 0xe2c48e, surf: Surf.Sand }));
-  sand.scale.set(8, 1, 6.8);
-  sand.position.set(0, 0.015, 14);
+  sand.scale.set(SAND.rx, 1, SAND.rz);
+  sand.position.set(SAND.x, 0.015, SAND.z);
   sand.userData.noCast = true;
   group.add(sand);
 
@@ -673,7 +677,7 @@ export function buildFerreries(scene: THREE.Scene, town?: TownDressing): Ferreri
   for (let k = -14; k <= 14; k++) m.add(G.box, 0x222222, AX - 0.9, 4.55, 18 + k * 0.2, 0, 0, 0, 0.05, 0.6, 0.05);
   m.add(G.box, 0x222222, AX - 0.9, 4.85, 18, 0, 0, 0, 0.07, 0.07, 6);
   colliders.push({ minX: AX - 0.2, maxX: 20, minZ: 13, maxZ: 21.2 });
-  const ajLetters = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 0.55), new THREE.MeshStandardMaterial({ map: letteringTexture(town ? 'AJUNTAMENT DE CIUTADELLA' : 'AJUNTAMENT DE FERRERIES', '#5a3a22'), transparent: true, roughness: 0.9 }));
+  const ajLetters = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 0.55), new THREE.MeshStandardMaterial({ map: letteringTexture('AJUNTAMENT DE FERRERIES', '#5a3a22'), transparent: true, roughness: 0.9 }));
   ajLetters.position.set(AX - 0.1, 7.3, 18);
   ajLetters.rotation.y = -Math.PI / 2;
   group.add(ajLetters);

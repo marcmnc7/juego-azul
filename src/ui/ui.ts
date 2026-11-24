@@ -234,7 +234,7 @@ type Shot = { src?: string; chat?: Memory['chat']; caption: string; sticker?: bo
 export function chapterComplete(n: number, result: LevelResult | undefined, gift: Gift | null, nextTeaser: number | null, onClose: () => void) {
   clearScreens();
   const lv = LEVELS[n - 1];
-  const o = el('div', 'screen wn-screen');
+  const o = el('div', `screen wn-screen wn-c${n}`);
   const bg = el('img', 'wn-bg') as HTMLImageElement;
   bg.src = COVERS[n - 1];
   bg.alt = '';
@@ -846,6 +846,7 @@ function storyTab(body: HTMLElement, save: SaveData, opts: MapOptions) {
     im.src = COVERS[i];
     im.alt = '';
     im.loading = 'lazy';
+    im.draggable = false;
     tile.append(im, el('span', 'mp-badge', c.done ? '✓' : show ? c.lv.emoji : '🔒'));
     const tag = i === 0 ? '🎂 ' : i === LEVELS.length - 1 ? '🎄 ' : '';
     // (cerrado por fecha, solo la cuenta atrás del que toca: «Faltan 2 días» al lado de «1 día 13 h» confundía)
@@ -2049,6 +2050,7 @@ export function viewfinder(o: { title: string; target: () => { x: number; y: num
   shot.onpointerdown = (e) => {
     e.stopPropagation();
     e.preventDefault();
+    if (w.classList.contains('snap')) return; // (5.0.0) un doble toque contaba la foto dos veces
     const q = score();
     w.classList.add('snap');
     setTimeout(() => {

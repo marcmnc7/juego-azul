@@ -799,6 +799,8 @@ export class Level3 implements Level {
   private glassCab = -1;
   private glassOut = false;
   private knocks = 0;
+  /** (4.4.17) Tiempo buscando las gafas sin llamar a ninguna (para la pista de «habrá que llamar»). */
+  private glassHintT = 0;
   private doorSaid = -1;
   private wcShake = WC_Z.map(() => 0);
   private gateStage = 0;
@@ -1201,6 +1203,9 @@ export class Level3 implements Level {
     for (const s of [-1, 1])
       for (let k = 0; k < 2; k++) {
         const x = cx + s * 4.7, z0 = GZ - 10 + k * 3.2;
+        // (sin la fila de la 20 pegada a la entrada del pasillito: tapaba el paso al ala de la 26 y solo quedaba un
+        // hueco de un palmo por detrás)
+        if (x - 0.35 < LOUNGE.minX + 1.6) continue;
         // (la viga justo debajo de los asientos: si no, parecían flotar)
         m.add(G.box, 0x4a525c, x, 0.395, z0, 0, 0, 0, 0.4, 0.05, 2.4);
         // Las patas: dos pies de acero con su placa en el suelo
@@ -2444,6 +2449,9 @@ export class Level3 implements Level {
     this.phase = 'gateQueue';
     this.gateStep = 'line';
     this.walker.stop();
+    // La cámara, detrás de ella mirando a la puerta (antes se quedaba como hubiera llegado: a veces mirando a la
+    // pared del lado, con un mostrador pegado delante)
+    this.walker.yaw = 0;
     this.input.reset();
     this.hud.setAction(null);
     this.gateNext = 1.0;
@@ -3869,6 +3877,7 @@ export class Level3 implements Level {
     this.trip++;
     this.phase = 'glasses';
     this.glassOpened.clear();
+    this.glassHintT = 0;
     this.pickGlassesCabin();
     this.updateHud();
     bark('Un señor de Telde', CONCERT.queueComplain);
@@ -3949,7 +3958,12 @@ export class Level3 implements Level {
             comicWord('¡AQUÍ!', 'perfect');
             audio.luck();
             vibrate([20, 30, 20]);
-          } else bark('Gas', SIDE.glasses.empty[(this.glassOpened.size - 1) % SIDE.glasses.empty.length]);
+          } else {
+            bark('Gas', SIDE.glasses.empty[(this.glassOpened.size - 1) % SIDE.glasses.empty.length]);
+            // (4.4.17) Nada decía que hay que llamar: tras 3 libres (o si ya no quedan), la pista
+            const left = WC_Z.some((_, j) => !WC_BROKEN.includes(j) && this.wcFree(j) && !this.glassOpened.has(j));
+            if (this.knocks === 0 && (this.glassOpened.size >= 3 || !left)) later(() => bark('Gas', SIDE.glasses.tryKnock), 2300);
+          }
         }, 700);
         later(
           () =>
@@ -4493,6 +4507,16 @@ export class Level3 implements Level {
       this.azul.root.visible = this.respawnBlink <= 0 || Math.floor(this.respawnBlink * 10) % 2 === 0;
     }
     this.applyLight(dt);
+    // (4.4.17) Las gafas: si no queda ninguna libre por mirar (a veces están todas ocupadas) o pasa un rato sin
+    // llamar a ninguna, Gas cae en que habrá que llamar (y lo repite de vez en cuando)
+    if (this.phase === 'glasses' && !this.busy && this.knocks === 0) {
+      const left = WC_Z.some((_, j) => !WC_BROKEN.includes(j) && this.wcFree(j) && !this.glassOpened.has(j));
+      this.glassHintT += dt * (left ? 1 : 4);
+      if (this.glassHintT > 40) {
+        this.glassHintT = 0;
+        bark('Gas', SIDE.glasses.tryKnock);
+      }
+    }
     if (this.rhythm) {
       this.rhythm.update(dt);
       if (this.rhythm.finished) this.finishRhythm();
@@ -4504,8 +4528,15 @@ export class Level3 implements Level {
 
     // Público: de pie, gesticulando; en pleno concierto con los brazos arriba (antes de salir la banda, tranquilos)
     const energy = live ? 1 : ballad ? 0.25 : this.showOn ? 0.55 : 0.3;
+    // (4.4.17) Desde los aeropuertos el público del estadio no se ve, pero se dibujaba entero (más de un millón de
+    // triángulos, con sus sombras): Barajas iba a 40 fps. Solo se dibuja (y se anima) cerca del estadio; y las llegadas
+    // de Gran Canaria, solo allí.
+    const camX = this.camera.position.x;
+    const atStadium = camX < 150;
+    for (const c of this.crowds) c.people.group.visible = atStadium;
+    this.arrGroup.visible = camX > 340;
     let gi = 0;
-    for (const c of this.crowds) {
+    for (const c of atStadium ? this.crowds : []) {
       c.base.forEach((b, i) => {
         const k = gi++;
         const ox = this.cOff[2 * k] ?? 0;

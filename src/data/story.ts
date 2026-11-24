@@ -562,7 +562,7 @@ export const NIGHT = {
     { who: 'Gas', text: 'Y sí, esa es mi piscina… si es que se le puede llamar como tal.' },
     { who: 'Gas', text: 'Es muy pequeñita.' },
   ] as Line[],
-  mpRules: 'Yo cierro los ojos. Digo «Marco» y tú «Polo»… y si te oigo chapotear, voy a por ti 😏',
+  mpRules: 'Yo cierro los ojos. Digo «Marco» y tú «Polo», y cuando contestes, escápate despacito… si te oigo chapotear, voy a por ti 😏',
   getOut: 'Me estoy quedando helado… ¿Nos tumbamos un rato?',
   /** En el coche, del Born a casa (bocadillos, sin parar el viaje). */
   drive: [
@@ -916,7 +916,7 @@ export const ECLIPSE = {
     { who: 'Narrador', text: 'La luna tapa el sol. Se hace de noche un momento.' },
     { who: 'Narrador', text: 'Y una foto de los dos, con las gafas puestas, en el momento exacto.' },
   ] as Line[],
-  stats: (rounds: number, parkTries: number) => [['Rondas de Love Letter', `${rounds}`], ['Intentos aparcando', `${parkTries}`]] as [string, string][],
+  stats: (rounds: number, parkTries: number) => [['Rondas de Love Letter', `${rounds}`], ['Golpes aparcando', `${parkTries}`]] as [string, string][],
 };
 
 // Capítulo 9: un año después, otra vez Ferreries. Como en el 1, el pueblo habla en menorquín y ella y Gas, en castellano. Chats: bocata (esa tarde) y fecha.
@@ -1090,7 +1090,7 @@ export const SIDE = {
   /** Cap. 5: las fotos en el campo de rosas (lo de pararse a hacerle fotos pasó; las frases, inventadas). */
   roses: {
     start: [
-      { who: 'Narrador', text: 'De vuelta, una planicie entera llena de rosas de colores.' },
+      { who: 'Narrador', text: 'De vuelta, una planicie entera llena de rosas rojas.' },
       { who: 'Margaux', text: '¡Para, para, para! ¡Hazme fotos aquí!' },
       { who: 'Gas', text: 'Tú posa, que yo disparo. Va a ser épico.' },
     ] as Line[],
@@ -1200,6 +1200,8 @@ export const SIDE = {
     occupied: '¡OCUPADO!',
     empty: ['Aquí no están', 'Tampoco. Qué asco, por cierto', 'Nada. Solo papel por el suelo', 'Ni rastro'],
     found: '🕶️ ¡Mis gafas! En la repisa, donde las dejé.',
+    /** (4.4.17) Tras mirar unas cuantas libres: la pista de que hay que llamar a una ocupada. */
+    tryKnock: 'En las libres no están… Igual están en una ocupada. Habrá que llamar ✊',
   },
 };
 
@@ -1231,7 +1233,7 @@ export const FAIL = {
   lean: { title: '¡Patapam!', text: 'En las curvas, inclínate con Gas hacia el mismo lado. Si no, la moto se cae: otra vez desde el principio de este tramo.' },
   waveCar: { title: 'Eso era un coche', text: 'El saludo motero ✌️ es solo para las motos. A los coches, nada: otra vez desde este tramo.' },
   waveMissed: { title: 'Sin saludo', text: 'Una moto te ha saludado y no has contestado. Cuando venga una de frente, ✌️: otra vez desde este tramo.' },
-  wind: { title: '¡Al suelo!', text: 'La tramontana se ha llevado la moto. Échate hacia donde sopla la racha, siempre en contra.' },
+  wind: { title: '¡Al suelo!', text: 'La tramontana se ha llevado la moto. Échate hacia el lado de la cara que sopla, contra la flecha.' },
   peltMax: 6,
   nuts: { title: 'Coscorrón', text: 'Te han dado seis veces. Cuando veas el círculo en el suelo, apártate.' },
   alarm: { title: 'Os han pillado', text: 'Si llegan a ser tus padres… Platos y sartén fuera de la vista antes de que el coche llegue a la puerta.' },

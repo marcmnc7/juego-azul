@@ -116,7 +116,7 @@ export const BARKS: Record<number, Record<string, Bark[]>> = {
   7: {
     toKitchen: [b('Gas', 'Todo esto lo hago por una pasta.'), b('Gas', 'Bacon iba bien si tenías.'), b('Margaux', 'Que dices.')],
     toTable: [b('Gas', 'El 10 es la carbonara.'), b('Gas', 'Yo digo 00.15. A qué hora vuelven, digo.'), b('Margaux', 'Yo no sé. Creo que 12.30.')],
-    alarm: [b('Gas', '¡Corre, corre!'), b('Margaux', '¡Mi casco no! ¡Tu casco!'), b('Gas', 'Yo ya me veo saltando el muro.')],
+    alarm: [b('Gas', '¡Corre, corre!'), b('Margaux', '¡La sartén, la sartén!'), b('Gas', 'Yo ya me veo saltando el muro.')],
   },
   8: {
     walk: [b('Eric', '¡A hombros! ¡A hombros!'), b('Gas', 'Joy va a todas partes menos a donde vamos.'), b('Margaux', 'Ahí al fondo, el faro.')],
@@ -241,7 +241,7 @@ export const KEEPSAKES: Keepsake[] = [
   { id: 'r4-c', chapter: 4, phases: ['arrivals'], x: 371.4, z: 22.1, src: sanSiro, caption: 'Derby day: Milan–Inter' },
   // 5 · La moto: cuelgan a un lado de la carretera
   { id: 'r5-a', chapter: 5, phases: ['ride'], x: 0, z: 0, u: 0.21, side: 1, src: playaCB, caption: 'Tumbados en la arena, Costa Brava' },
-  { id: 'r5-b', chapter: 5, phases: ['ride'], x: 0, z: 0, u: 0.34, side: -1, src: amapolas, caption: 'Un campo de amapolas, 2 de mayo' },
+  { id: 'r5-b', chapter: 5, phases: ['ride'], x: 0, z: 0, u: 0.87, side: -1, src: amapolas, caption: 'Un campo de amapolas, 2 de mayo' },
   // 6 · Sant Joan
   { id: 'r6-mar', chapter: 6, phases: SJ6, x: 87, z: 10, src: cocacola, caption: '«Que estaba escrito solo MAR. Y no creo en las coincidencias»' },
   { id: 'r6-a', chapter: 6, phases: SJ6, x: 34, z: 3.6, src: paella, caption: 'La paella con todos, 24 de mayo' },

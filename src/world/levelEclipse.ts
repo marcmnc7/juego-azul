@@ -1300,7 +1300,7 @@ export class LevelEclipse implements Level {
       ...(this.camera.aspect < 1
         ? [{ dur: Infinity, move: 7, pos: new THREE.Vector3(-1.95, 1.7, 0.95), pos2: new THREE.Vector3(-1.8, 1.65, 0.7), look: mid, fov: 60, fov2: 56, focus: mid }]
         : [{ dur: Infinity, move: 7, pos: new THREE.Vector3(-0.62, 1.5, 1.0), pos2: new THREE.Vector3(-0.5, 1.46, 0.72), look: mid, fov: 44, focus: mid }]),
-      { dur: Infinity, move: 7, pos: new THREE.Vector3(0.06, 1.4, -2.45), pos2: new THREE.Vector3(0.06, 1.38, -2.2), look: () => az().add(new THREE.Vector3(-0.25, -0.1, 0)), fov: 46, focus: az },
+      { dur: Infinity, move: 7, pos: new THREE.Vector3(0.06, 1.4, -2.45), pos2: new THREE.Vector3(0.06, 1.38, -2.2), look: this.camera.aspect < 1 ? () => az().lerp(headOf(this.gas), 0.5) : () => az().add(new THREE.Vector3(-0.25, -0.1, 0)), fov: this.camera.aspect < 1 ? 56 : 46, focus: az },
     ]);
     later(() => {
       this.others[0].mode = 'talk';
@@ -1560,7 +1560,7 @@ export class LevelEclipse implements Level {
       // A través de las gafas de eclipse no se ve nada más que el sol: negro plano con un agujero de borde duro
       // donde está el disco (updateRocks lo mueve). Antes, una viñeta con degradado
       const e = document.createElement('div');
-      e.style.cssText = 'position:fixed;inset:0;background:rgba(14,9,6,0.93);pointer-events:none;z-index:2;transition:opacity .3s';
+      e.style.cssText = 'position:fixed;inset:0;background:rgba(14,9,6,0.93);pointer-events:none;z-index:0;transition:opacity .3s';
       document.getElementById('ui')!.prepend(e);
       this.glassesEl = e;
     } else if (!overlay && this.glassesEl) {
@@ -1757,7 +1757,7 @@ export class LevelEclipse implements Level {
       if (this.flipT > 0) {
         this.flipT += dt;
         // El kayak se aparta de la roda y vuelca
-        k.x += dt * 2.5;
+        if (this.flipT < 1.4) k.x += dt * 2.5; // (5.0.0) luego quieto: si no, la cámara acababa en el faro
         roll.rotation.z = -Math.min(Math.PI, this.flipT * 4);
         roll.position.y = -Math.min(1, this.flipT) * 0.5;
         if (this.flipT > 1.4 && !this.busy) this.sunk();
@@ -1910,7 +1910,9 @@ export class LevelEclipse implements Level {
     const pz = this.player.root.position;
     // (pegada al coche, la cámara más alta: si no, quedaba detrás del techo y no se la veía)
     const byCar = !!this.car.root.parent && this.car.root.visible && Math.hypot(this.car.root.position.x - pz.x, this.car.root.position.z - pz.z) < 3.6;
-    if (free || onFoot) this.walker.camera(this.camera, dt, this.colliders, 6, byCar ? 5.4 : pz.z < 10.4 && pz.z > -0.5 && Math.abs(pz.x) < 5.4 ? 2.3 : 3.4);
+    const inPatio = pz.z < 10.4 && pz.z > -0.5 && Math.abs(pz.x) < 5.4;
+    // (5.0.0) en el patio, más cerca: a 6 m se quedaba fuera, tras el pilar de la cancela y el murete
+    if (free || onFoot) this.walker.camera(this.camera, dt, this.colliders, inPatio ? 3.8 : 6, byCar ? 5.4 : inPatio ? 2.3 : 3.4);
     else {
       // (en vertical, más alta y atrás: a 3,4 m el coche llenaba medio plano y ella bajaba escondida detrás)
       const portrait = this.camera.aspect < 1;

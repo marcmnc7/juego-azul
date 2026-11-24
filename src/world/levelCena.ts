@@ -1136,7 +1136,7 @@ export class LevelCena implements Level {
     beacon.at(null);
     this.setClock(T(23, 0));
     this.decor.show(null);
-    cinema.play([{ dur: Infinity, pos: new THREE.Vector3(TABLE.x + 0.9, 1.75, TABLE.z - 2.3), look: new THREE.Vector3(TABLE.x - 0.7, 1.05, TABLE.z), fov: 52 }]);
+    cinema.play([{ dur: Infinity, pos: new THREE.Vector3(TABLE.x - 3.6, 2.2, TABLE.z), look: new THREE.Vector3(TABLE.x - 0.5, 0.9, TABLE.z), fov: 52 }]);
     dialogue([...CENA.gone, ...SIDE.table.intro], () => {
       this.player.root.visible = false;
       cinema.play([{ dur: Infinity, pos: new THREE.Vector3(TABLE.x, 2.2, TABLE.z - 1.05), look: new THREE.Vector3(TABLE.x, 0.8, TABLE.z + 0.04), fov: 44 }]);
@@ -1406,6 +1406,9 @@ export class LevelCena implements Level {
   update(dt: number) {
     this.t += dt;
     this.fx.update(dt);
+    // (5.0.0) El toldo se esconde con la cámara debajo o pegada (salía como una mancha negra arriba)
+    const cw = this.camera.position;
+    this.place.awning.visible = !(cw.x > -7.5 && cw.x < 1.5 && cw.z > -0.5 && cw.z < 8 && cw.y < 3.3);
     this.pantry.update(dt, this.camera);
     this.updateSky(dt);
     this.updateParents(dt);
@@ -1553,7 +1556,7 @@ export class LevelCena implements Level {
       action = () => this.giveHelmet();
     }
     // (4.4.12) Según el contexto; durante la alarma, 💡 fijo
-    this.hud.setIcon(this.phase === 'alarm' ? '💡' : null);
+    this.hud.setIcon(null); // (5.0.0) el 💡 fijo del susto no hacía nada y confundía
     this.hud.setAction(label, !!label && this.phase !== 'wait');
     if (this.input.consumeAction() && action && (!this.busy || this.phase === 'wait')) action();
     if (this.phase === 'wait' && this.busy) this.hud.setAction(null);
@@ -1624,10 +1627,10 @@ export class LevelCena implements Level {
                 [this.v1.set(-3, 5.5, 9.6), this.v2.set(Math.max(3, Math.min(m.x, 30)), 0.8, 12.2)]
               : this.phase === 'gasRide'
                 ? // Desde la cancela, Gas que sale, se monta y se va
-                  [this.v1.set(-0.8, 3.0, 7.6), this.motoState === 'parked' && this.gas.root.visible ? this.v2.copy(this.gas.root.position).setY(1.0) : this.v2.set(Math.max(2, Math.min(m.x, 30)), 0.9, m.z)]
+                  [this.v1.set(-0.6, 4.5, 7.0), this.motoState === 'parked' && this.gas.root.visible ? this.v2.copy(this.gas.root.position).setY(1.0) : this.v2.set(Math.max(2, Math.min(m.x, 30)), 0.9, m.z)]
                 : this.phase === 'done'
                   ? // La casa, con la ventana de arriba encendida: ya está en la cama
-                    [this.v1.set(2.5, 2.2, 9.2), this.v2.set(-0.5, 3.6, 0)]
+                    [this.v1.set(0.6, 2.2, 9.2), this.v2.set(-0.5, 3.6, 0)] // (5.0.0) sin el poste de la pérgola en medio
                   : this.phase === 'intro'
                     ? [this.v1.set(-7, 5.5, 19), this.v2.set(0, 2, 2)]
                     : // Vigilando: la cancela y el coche de los padres, en la calle
@@ -2166,12 +2169,16 @@ export function buildAzulHouse(sc: THREE.Scene, colliders: Box2[], day = false) 
   m.add(G.box, WHITE, 4.85, 1.6, 0.55, 0, 0, 0, 0.3, 3.2, 1.0);
   colliders.push({ minX: 1.7, maxX: 5, minZ: 0, maxZ: 1.1 });
   // Toldo verde sobre armazón metálico, a la izquierda
-  m.add(G.box, 0x2c6a48, -3.0, 3.0, 1.6, -0.32, 0, 0, 4.2, 0.05, 3.3);
-  m.add(G.box, 0x2c6a48, -3.0, 2.48, 3.2, 0, 0, 0, 4.2, 0.28, 0.03);
+  // (5.0.0) Aparte, para esconderlo cuando la cámara se mete debajo (su cara de abajo salía como una mancha negra)
+  const aw = new Merger();
+  aw.add(G.box, 0x2c6a48, -3.0, 3.0, 1.6, -0.32, 0, 0, 4.2, 0.05, 3.3);
+  aw.add(G.box, 0x2c6a48, -3.0, 2.48, 3.2, 0, 0, 0, 4.2, 0.28, 0.03);
   for (const x of [-5.0, -1.0]) {
-    m.add(G.box, 0x2c6a48, x, 2.0, 3.2, 0, 0, 0, 0.05, 4.0, 0.05);
+    aw.add(G.box, 0x2c6a48, x, 2.0, 3.2, 0, 0, 0, 0.05, 4.0, 0.05);
     colliders.push({ minX: x - 0.06, maxX: x + 0.06, minZ: 3.14, maxZ: 3.26 });
   }
+  const awning = aw.mesh();
+  sc.add(awning);
   const lit = new Merger();
   // Lo que se ve por la puerta abierta: la luz de dentro (de día, la penumbra de la casa)
   lit.add(G.box, day ? 0x4a4036 : 0xffcf8a, 0, 1.05, 0.012, 0, 0, 0, 1.0, 2.1, 0.02);
@@ -2501,7 +2508,7 @@ export function buildAzulHouse(sc: THREE.Scene, colliders: Box2[], day = false) 
     beam.visible = false;
     beam.position.copy(farola.lamp);
     sc.add(beam);
-    return { pan, steam, beam, bulbs, walkers: farola.walkers, gate, door, upDoor, tablePlates, garland, streetLamps, wallLamps, lighthouse: lamp };
+    return { pan, steam, beam, bulbs, walkers: farola.walkers, gate, door, upDoor, tablePlates, garland, streetLamps, wallLamps, lighthouse: lamp, awning };
   }
   // El haz: fuerte junto a la linterna y se va deshaciendo (antes, un cono macizo gris colgado del cielo)
   const beamFade = canvasTex((ctx, w, h) => {
@@ -2520,7 +2527,7 @@ export function buildAzulHouse(sc: THREE.Scene, colliders: Box2[], day = false) 
   beam.visible = !day;
   beam.position.copy(farola.lamp);
   sc.add(beam);
-  return { pan, steam, beam, bulbs, walkers: farola.walkers, gate, door, upDoor, tablePlates, garland, streetLamps, wallLamps, lighthouse: lamp };
+  return { pan, steam, beam, bulbs, walkers: farola.walkers, gate, door, upDoor, tablePlates, garland, streetLamps, wallLamps, lighthouse: lamp, awning };
 }
 
 /** Color de las bombillas de la guirnalda encendidas y apagadas. */

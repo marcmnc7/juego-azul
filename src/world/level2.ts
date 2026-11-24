@@ -47,7 +47,9 @@ const LEG2 = 650; // metros de San Vicente a Logroño
 /** Golpes que se pueden llevar en un tramo (conos, coches y el tabaco): uno más y se repite. */
 const CRASH_MAX = 2;
 // (4.4.2: menos cámaras por la carretera, y menos que coger en cada tramo)
-const TRAMO_NEED = { marcial: 7, camp: 4, sv: 0, logrono: 5 } as const;
+// (el tramo Marcial → camping, sin mínimo: desde la 4.4.4 es casi todo la escena del gas, con el coche solo y la
+// carretera vacía, y luego la vaca y la gasolinera; no salían ni 2 fotos y se repetía sin fin)
+const TRAMO_NEED = { marcial: 7, camp: 0, sv: 0, logrono: 5 } as const;
 const MAX_SPEED = 21; // (21 nov: algo más lento; antes 26)
 const NEED_ZAMB = 8;
 

@@ -1545,8 +1545,11 @@ export class LevelMoto implements Level {
 
   /** Ante la valla: por detrás y un poco de lado, la moto parada, la valla y, al fondo, el faro al que no se llega. */
   private creusCam(out: THREE.Vector3) {
-    const fx = Math.sin(this.yaw), fz = Math.cos(this.yaw);
-    return out.copy(this.moto.root.position).add(new THREE.Vector3(-fx * 5.5 - fz * 1.8, 2.3, -fz * 5.5 + fx * 1.8));
+    // (5.0.0) En la línea faro→moto, por detrás de ella: la moto abajo y el faro arriba (antes la moto quedaba
+    // fuera de la pantalla, a la izquierda, en vertical)
+    const m = this.moto.root.position;
+    const dx = m.x - this.lighthouse.x, dz = m.z - this.lighthouse.z, d = Math.hypot(dx, dz) || 1;
+    return out.set(m.x + (dx / d) * 6, 2.4, m.z + (dz / d) * 6);
   }
 
   private updateCamera(dt: number) {
@@ -1612,6 +1615,8 @@ export class LevelMoto implements Level {
   /** De qué lado sale el globo de cada uno en la moto (main.ts lo pregunta si speakerPoint responde). */
   speakerSide(who: string): 'l' | 'r' | undefined {
     if (this.stones) return this.stones.speakerSide(who);
+    // (5.0.0) En marcha, los dos por la derecha: a la izquierda tapaban lo que viene de frente (moto o coche)
+    if (this.phase === 'ride' || this.phase === 'back') return isGas(who) || isAzul(who) ? 'r' : undefined;
     return isGas(who) ? 'l' : isAzul(who) ? 'r' : undefined;
   }
 

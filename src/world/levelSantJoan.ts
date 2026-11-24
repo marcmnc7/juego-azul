@@ -681,7 +681,7 @@ export class LevelSantJoan implements Level {
         title: SANTJOAN.exactPhoto.title,
         sway: Math.max(0.55, 1 - this.misses * 0.2),
         target: () => {
-          v.set(0, 6, 0).project(this.camera);
+          v.set(0, 4.6, 0).project(this.camera); // (5.0.0) más abajo: arriba del todo el recuadro casi no llegaba
           if (v.z > 1) return null;
           return { x: ((v.x + 1) / 2) * window.innerWidth, y: ((1 - v.y) / 2) * window.innerHeight };
         },
@@ -1088,8 +1088,10 @@ export class LevelSantJoan implements Level {
         }
       } else if (s.warnT > 0) {
         s.warnT -= dt;
-        s.alert.visible = true;
-        s.alert.scale.setScalar(0.9 + Math.abs(Math.sin(this.t * 12)) * 0.25);
+        // (5.0.0) Como el «!» de los burros: pegado a la cámara no se dibuja, y de cerca, más pequeño
+        const ca = this.camera.position.distanceTo(s.alert.getWorldPosition(this.v3));
+        s.alert.visible = ca > 2.5;
+        s.alert.scale.setScalar((0.9 + Math.abs(Math.sin(this.t * 12)) * 0.25) * Math.min(1, ca / 5));
         s.d.head.rotation.y = Math.sin(this.t * 25) * 0.25;
         if (s.warnT <= 0) {
           s.alert.visible = false;
@@ -1691,7 +1693,7 @@ export class LevelSantJoan implements Level {
   /** Plano fijo de la calle mientras el taxi llega, se paga, se bajan y se va. */
   private homeCamera(k: number) {
     const c = this.home!.taxi.root.position;
-    this.camera.position.lerp(this.v1.set(Math.max(c.x, 2) + 7, 2.5, STREET_Z + 5.5), k);
+    this.camera.position.lerp(this.v1.set(Math.max(c.x, 2) + 7, 2.8, STREET_Z + 2.6), k); // (5.0.0) delante del muro, no dentro del lentisco
     this.camera.lookAt(Math.max(c.x, -3), 1.1, STREET_Z - 0.4);
   }
 
@@ -1848,8 +1850,9 @@ export class LevelSantJoan implements Level {
       // de siempre. Subiendo, desde atrás y por encima del porche; en la terraza, desde encima del patio.
       const k = 1 - Math.exp(-dt * 3);
       if (h.climb !== null) {
-        this.camera.position.lerp(this.v1.set(pp.x - 1.5, pp.y + 3.4, 2.0), k);
-        this.homeLook.lerp(this.v2.set(pp.x + 0.6, pp.y + 0.9, 0.7), k);
+        // (5.0.0) La sigue también en z: el segundo tramo va hacia atrás y se salía por arriba
+        this.camera.position.lerp(this.v1.set(pp.x - 1.5, pp.y + 3.4, Math.min(2.0, pp.z + 2.2)), k);
+        this.homeLook.lerp(this.v2.set(pp.x + 0.6, pp.y + 0.9, Math.min(0.7, pp.z - 0.6)), k);
       } else {
         this.camera.position.lerp(this.v1.set(pp.x + 0.2, TERRACE_Y + 2.7, pp.z + 3.4), k);
         this.homeLook.lerp(this.v2.set(pp.x - 0.1, TERRACE_Y + 1.0, pp.z - 0.9), k);

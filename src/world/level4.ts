@@ -179,7 +179,7 @@ export class Level4 implements Level {
    * chapotear). calls: «Marco» dichos; next: lo que falta para el siguiente; ask: tiempo para contestar; noise:
    * el chapoteo acumulado; cool: tras pillarte, cuenta hasta tres antes de seguir.
    */
-  private mp: { calls: number; next: number; ask: number; target: THREE.Vector3 | null; fast: boolean; noise: number; cool: number; caught: number; caughtAt: number } | null = null;
+  private mp: { calls: number; next: number; ask: number; target: THREE.Vector3 | null; fast: boolean; noise: number; cool: number; caught: number; caughtAt: number; away: THREE.Vector3 | null } | null = null;
   private mpCaught = -1;
   /** Marco Polo ya jugado (una vez por noche). */
   private mpDone = false;
@@ -260,6 +260,8 @@ export class Level4 implements Level {
   private talkAt = 0;
   private driveYaw = 0;
   private camLook = new THREE.Vector3();
+  /** Postes de farola de la calle de casa: el que queda pegado a la cámara se esconde (tapaba media pantalla). */
+  private lampPosts: THREE.Mesh[] = [];
   private onTap = (e: PointerEvent) => this.tapStar(e.clientX, e.clientY, e.target as HTMLElement);
 
   constructor(
@@ -290,6 +292,7 @@ export class Level4 implements Level {
     const street = buildStreet(sc, { night: true });
     buildCountryRoad(sc);
     this.gate = street.gate;
+    this.lampPosts = street.posts;
     // Ciutadella, la misma que en Sant Joan: de noche, con coches, el Imperi abierto con su terraza y poca gente
     buildCiutadella(sc, this.colliders, BORN_O, { night: true, cars: true, terrace: true });
     // Tres que siguen de tertulia en la terraza del Imperi, de pie en la acera alrededor de la mesa del sur (con los que estaba ella;
@@ -1168,6 +1171,10 @@ export class Level4 implements Level {
       const swimCam = swimming || this.phase === 'hug';
       this.walker.camera(this.camera, dt, this.colliders, swimCam ? 5.6 : 6.5, swimCam ? 5.4 : 3.6);
     }
+    {
+      const c = this.camera.position;
+      for (const lp of this.lampPosts) lp.visible = Math.hypot(c.x - lp.position.x, c.z - lp.position.z) > 1.6;
+    }
     this.sun.follow(this.phase === 'drive' ? this.car.root.position : pp);
     this.sky.update(this.camera, dt);
   }
@@ -1911,8 +1918,11 @@ export class Level4 implements Level {
 
   private startMarcoPolo() {
     // (mientras explica las reglas no «oye» nada: si no, sus frases se pisaban)
-    this.mp = { calls: 0, next: 9.5, ask: 0, target: null, fast: false, noise: 0, cool: 8, caught: 0, caughtAt: -1 };
-    this.gas.eyes.scale.y = 0.12;
+    // Antes de cerrar los ojos se va nadando al otro extremo de la piscina (venían de abrazarse: si no, la pillaba
+    // al primer «Marco» sin que ella pudiera hacer nada)
+    const px = this.player.root.position.x;
+    const away = new THREE.Vector3(px > 0 ? POOL.minX + 0.9 : POOL.maxX - 0.9, 0, (POOL.minZ + POOL.maxZ) / 2);
+    this.mp = { calls: 0, next: 9.5, ask: 0, target: null, fast: false, noise: 0, cool: 8, caught: 0, caughtAt: -1, away };
     bark('Gas', MP.start());
     later(() => this.mp && bark('Gas', NIGHT.mpRules), 4200);
     this.updateHud();
@@ -1953,8 +1963,9 @@ export class Level4 implements Level {
         this.updateHud();
       }
     }
-    // A ciegas, pero si llega hasta ti, te pilla (una vez por cada «Marco»: luego vuelve a contar)
-    if (mp.cool <= 0 && mp.caughtAt < mp.calls && Math.hypot(p.x - g.x, p.z - g.z) < 0.85) {
+    // A ciegas, pero si llega hasta ti, te pilla (una vez por cada «Marco»: luego vuelve a contar). El primer «Marco»
+    // no cuenta: es para que ella vea cómo va
+    if (mp.cool <= 0 && mp.calls >= 2 && mp.caughtAt < mp.calls && Math.hypot(p.x - g.x, p.z - g.z) < 0.85) {
       mp.caughtAt = mp.calls;
       mp.caught++;
       mp.cool = 2.8;
@@ -2016,6 +2027,22 @@ export class Level4 implements Level {
     const g = this.gas;
     const gp = g.root.position;
     let move = 0;
+    if (mp.away) {
+      // Al otro extremo, con los ojos abiertos todavía; allí se da la vuelta y los cierra
+      const dx = mp.away.x - gp.x, dz = mp.away.z - gp.z, d = Math.hypot(dx, dz);
+      if (d > 0.25) {
+        const st = Math.min(d, 1.5 * dt);
+        gp.x += (dx / d) * st;
+        gp.z += (dz / d) * st;
+        faceTo(g.root, Math.atan2(dx, dz), dt, 4);
+        this.swimPose(g, 0.6, dt);
+        g.eyes.scale.y = 1;
+        return;
+      }
+      mp.away = null;
+      const pp = this.player.root.position;
+      g.root.rotation.y = Math.atan2(pp.x - gp.x, pp.z - gp.z);
+    }
     if (mp.target && mp.cool <= 0) {
       const dx = mp.target.x - gp.x, dz = mp.target.z - gp.z, d = Math.hypot(dx, dz);
       if (d > 0.3) {

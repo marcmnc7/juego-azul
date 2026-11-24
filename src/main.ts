@@ -24,7 +24,7 @@ import { LevelAniversario } from './world/levelAniversario';
 import type { Level, LevelResult } from './world/level';
 import { applyShadows, MOBILE, quality, settleAmbient, Sky, toon } from './core/gfx';
 import { clearRigPeople, preloadRig, updateRigPeople, ensureVRMs, releaseVRMs, rigPeopleList } from './entities/rig';
-import { ensureCrowd } from './entities/crowdRig';
+import { ensureCrowd, vatHide } from './entities/crowdRig';
 import { initClock, faking } from './core/calendar';
 import { preloadDonkey } from './entities/donkeyHD';
 import { preloadVehicles } from './entities/vehiclesHD';
@@ -146,7 +146,7 @@ let cine = 0;
  */
 let peopleOf: { scene: THREE.Scene | null; list: THREE.Object3D[]; at: number } = { scene: null, list: [], at: 0 };
 const hiddenNow: THREE.Object3D[] = [];
-const ocA = new THREE.Vector3(), ocB = new THREE.Vector3(), ocF = new THREE.Vector3();
+const ocA = new THREE.Vector3(), ocB = new THREE.Vector3(), ocF = new THREE.Vector3(), ocC = new THREE.Vector3(), ocD = new THREE.Vector3();
 function hideOccluders(scene: THREE.Scene) {
   hiddenNow.length = 0;
   const pl = (level as unknown as { player?: { root: THREE.Object3D } } | null)?.player?.root;
@@ -165,11 +165,15 @@ function hideOccluders(scene: THREE.Scene) {
   camera.getWorldDirection(ocF);
   if (dp < 1.5 || dp > 12 || ocF.dot(ocB.subVectors(ocA, camera.position).normalize()) < 0.75) return;
   for (const o of peopleOf.list) {
-    if (o === pl || !o.visible) continue;
+    if (o === pl || !o.visible || (o as THREE.InstancedMesh).isInstancedMesh) continue;
     o.getWorldPosition(ocB);
     ocB.y += 1.25 * o.scale.y;
     const d = camera.position.distanceTo(ocB);
-    if (d < 1.5 && d < dp - 0.4) {
+    // (5.0.0) …y quien está justo en la línea de la cámara a ella, por delante (Gas rezagado, un vecino bailando)
+    ocD.subVectors(ocA, camera.position).normalize();
+    const along = ocC.subVectors(ocB, camera.position).dot(ocD);
+    const off = ocC.addScaledVector(ocD, -along).length();
+    if ((d < 1.5 && d < dp - 0.4) || (levelNo !== 1 && along > 0 && along < dp - 0.7 && off < 0.4)) {
       o.visible = false;
       hiddenNow.push(o);
     }
@@ -201,6 +205,8 @@ stage.onStart = (sc) => {
 let data = load();
 
 let level: Level | null = null;
+/** El capítulo en marcha (1–9). */
+let levelNo = 0;
 let levelAt = 0;
 let closeDebug: (() => void) | null = null;
 /** Comentarios al andar y recuerdos escondidos del capítulo en marcha. */
@@ -616,6 +622,9 @@ async function buildLevel(n: number, card: ChapterLoading) {
   setLook(n);
   const t0 = performance.now();
   if (SONG_OF[n]) audio.holdForTrack();
+  levelNo = n;
+  // (5.0.0) El cap. 1 ya está jugado: se queda tal cual (la gente se esconde a 1,3 m, como entonces)
+  vatHide.value = n === 1 ? 1.3 : 1.8;
   const me = new LEVEL_CLASSES[n - 1](camera, input, done, goMap);
   crumb(`cap ${n}: escenario construido`);
   level = me;
@@ -716,7 +725,7 @@ async function dbgSkip(max = 30) {
 if (TEST)
   Object.assign(window, {
     __dbg: {
-      level: () => level, start: (n: number) => startLevel(n), camera, physLists, THREE, bounds: () => lastBounds, walk: () => lastWalk, quality, juice, cinema, beacon, input, stage, camWorld,
+      level: () => level, start: (n: number) => startLevel(n), camera, renderer, physLists, THREE, bounds: () => lastBounds, walk: () => lastWalk, quality, juice, cinema, beacon, input, stage, camWorld,
       shot: () => new Promise<string>((r) => (shotReq = r)),
       /** Dibuja ya el fotograma actual y lo devuelve (para revisar con la página oculta, sin esperar al bucle). */
       snap: () => {

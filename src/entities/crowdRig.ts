@@ -3,6 +3,8 @@ import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { MOBILE } from '../core/gfx';
 import { rotateWorld, twoBone } from './embrace';
 import { TEMPLATES, crowdTemplate, vatTime, type KindData } from './rig';
+/** (5.0.0) A qué distancia de la cámara no se dibuja a la gente: 1,8 m; en el cap. 1, 1,3 (como cuando lo jugó). */
+export const vatHide = { value: 1.8 };
 import type { CrowdPose, PersonLook } from './models';
 
 // Multitud con los mismos personajes glTF y la misma captura de movimiento, pero horneada en
@@ -327,6 +329,7 @@ uniform highp sampler2D vatPos;
 uniform highp sampler2D vatNrm;
 uniform float vatV;
 uniform float vatTime;
+uniform float vatHide;
 attribute vec4 iAnim;
 vec3 vatFetch(highp sampler2D t, float frame) {
   float idx = frame * vatV + float(gl_VertexID);
@@ -348,6 +351,7 @@ function vatify(mat: THREE.Material, part: VatPart) {
     sh.uniforms.vatNrm = { value: part.nrm };
     sh.uniforms.vatV = { value: part.V };
     sh.uniforms.vatTime = vatTime;
+    sh.uniforms.vatHide = vatHide;
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\n' + VAT_COMMON)
       .replace(
@@ -365,13 +369,14 @@ function vatify(mat: THREE.Material, part: VatPart) {
         vatFrame(vp0, vp1, vpa);
         vec3 transformed = mix(vatFetch(vatPos, vp0), vatFetch(vatPos, vp1), vpa);`,
       )
-      // Quien queda pegado a la cámara no se dibuja (antes un brazo o una espalda llenaban media pantalla)
+      // Quien queda pegado a la cámara no se dibuja (antes un brazo o una espalda llenaban media pantalla; y a 1,3 m el
+      // móvil de alguien aún salía como un bloque negro gigante)
       .replace(
         '#include <project_vertex>',
         `#include <project_vertex>
         #ifdef USE_INSTANCING
           vec4 vatWho = modelMatrix * instanceMatrix * vec4(0.0, 1.2, 0.0, 1.0);
-          if (distance(vatWho.xyz, cameraPosition) < 1.3) gl_Position = vec4(0.0, 0.0, -2.0, 1.0);
+          if (distance(vatWho.xyz, cameraPosition) < vatHide) gl_Position = vec4(0.0, 0.0, -2.0, 1.0);
         #endif`,
       );
   };

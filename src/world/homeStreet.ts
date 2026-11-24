@@ -167,6 +167,8 @@ function genericHouse(m: Merger, x: number, frontZ: number, faceZ: number, color
 export interface StreetWorld {
   colliders: Box2[];
   lamps: THREE.Points;
+  /** Los postes de las farolas, uno por uno: el nivel esconde el que queda pegado a la cámara. */
+  posts: THREE.Mesh[];
   /** Puerta peatonal (se abre hacia dentro al llegar alguien). */
   gate: Door;
   /** Corredera del coche (se desliza detrás del muro de piedra). */
@@ -353,13 +355,19 @@ export function buildStreet(sc: THREE.Scene, opts: { gateOpen?: boolean; night?:
 
   // Farolas de la calle
   const lampPos: number[] = [];
+  const posts: THREE.Mesh[] = [];
   for (let x0 = -69; x0 <= 41; x0 += 14) {
     if (open && Math.abs(x0 - 2.4) < 3) continue; // la farola de delante de la corredera estorbaría al coche
     // (la de x = 13 quedaba pegada a donde Gas la deja en el cap. 2: el poste tapaba media pantalla; un poco antes)
     const x = x0 === 13 ? 8.5 : x0;
-    m.add(G.cyl, 0x3a3a3a, x, 2.2, -19.8, 0, 0, 0, 0.12, 4.4, 0.12);
-    m.add(G.box, 0x3a3a3a, x, 4.4, -20.3, 0, 0, 0, 0.08, 0.08, 1.0);
-    m.add(G.box, 0x3a3a3a, x, 4.3, -20.8, 0, 0, 0, 0.4, 0.15, 0.3);
+    const pm = new Merger();
+    pm.add(G.cyl, 0x3a3a3a, 0, 2.2, 0, 0, 0, 0, 0.12, 4.4, 0.12);
+    pm.add(G.box, 0x3a3a3a, 0, 4.4, -0.5, 0, 0, 0, 0.08, 0.08, 1.0);
+    pm.add(G.box, 0x3a3a3a, 0, 4.3, -1.0, 0, 0, 0, 0.4, 0.15, 0.3);
+    const post = pm.mesh();
+    post.position.set(x, 0, -19.8);
+    sc.add(post);
+    posts.push(post);
     colliders.push({ minX: x - 0.15, maxX: x + 0.15, minZ: -19.95, maxZ: -19.65 });
     lampPos.push(x, 4.15, -20.8);
   }
@@ -373,5 +381,5 @@ export function buildStreet(sc: THREE.Scene, opts: { gateOpen?: boolean; night?:
 
   const mesh = m.mesh();
   sc.add(mesh);
-  return { colliders, lamps, gate, slider };
+  return { colliders, lamps, posts, gate, slider };
 }
