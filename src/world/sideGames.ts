@@ -455,7 +455,8 @@ const PINCHOS: { name: string; icon: string; build: (m: Merger, x: number, y: nu
     },
   },
 ];
-const PINCHO_ROUNDS = [3, 4, 5];
+// (5.1.0) Un nivel más: cuatro rondas, la última de seis
+const PINCHO_ROUNDS = [3, 4, 5, 6];
 
 export class PinchoGame {
   private root = new THREE.Group();

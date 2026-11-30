@@ -114,7 +114,7 @@ export const BARKS: Record<number, Record<string, Bark[]>> = {
     home: [b('Gas', 'No siento el pie.'), b('Margaux', 'Shhh, que hay gente durmiendo.')],
   },
   7: {
-    toKitchen: [b('Gas', 'Todo esto lo hago por una pasta.'), b('Gas', 'Bacon iba bien si tenías.'), b('Margaux', 'Que dices.')],
+    toKitchen: [b('Gas', 'Todo esto lo hago por una pasta.'), b('Margaux', 'Que dices.')], // (5.1.0) «Bacon iba bien si tenías» ya sale al cocinar
     toTable: [b('Gas', 'El 10 es la carbonara.'), b('Gas', 'Yo digo 00.15. A qué hora vuelven, digo.'), b('Margaux', 'Yo no sé. Creo que 12.30.')],
     alarm: [b('Gas', '¡Corre, corre!'), b('Margaux', '¡La sartén, la sartén!'), b('Gas', 'Yo ya me veo saltando el muro.')],
   },
@@ -128,7 +128,7 @@ export const BARKS: Record<number, Record<string, Bark[]>> = {
     findMarc: [b('Carme', 'Ell és per aquí. Segueix sa ubicació!'), b('Gas', '(WhatsApp) Tengo bocata.'), b('Gas', '(WhatsApp) Y patatas.')],
     collect: [
       b('Gas', 'Solo te he visto 22 veces.'),
-      b('Margaux', 'No solo son el número de las veces que cuentan.'),
+      b('Margaux', 'Pero no solo son el número de las veces… que cuentan.'),
       b('Gas', 'Horas llevo 203.'),
       b('Tòfol', 'Alerta amb ses potes, parelleta!'),
     ],

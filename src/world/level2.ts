@@ -146,7 +146,7 @@ function canvasTex(draw: (ctx: CanvasRenderingContext2D, w: number, h: number) =
   return t;
 }
 
-function makeSign(lines: string[], bg = '#1f5fbf') {
+function makeSign(lines: string[], bg = '#1f5fbf', even = false) {
   const tex = canvasTex((ctx, w, h) => {
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, w, h);
@@ -156,11 +156,23 @@ function makeSign(lines: string[], bg = '#1f5fbf') {
     ctx.fillStyle = '#fff';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    lines.forEach((l, i) => {
-      ctx.font = `bold ${i === 0 ? 46 : 34}px sans-serif`;
-      ctx.fillText(l, w / 2, h / 2 + (i - (lines.length - 1) / 2) * 56);
+    // (5.1.0) Letra grande y ajustada al ancho: yendo en marcha, los nombres de 34–46 px no se leían
+    const n = lines.length;
+    const sizes = lines.map((l, i) => {
+      let fs = (even ? 0.36 : i === 0 ? 0.42 : 0.3) * h * (n === 1 ? 1.25 : 1);
+      ctx.font = `900 ${fs}px "Arial Black", Arial, sans-serif`;
+      const tw = ctx.measureText(l).width;
+      if (tw > w * 0.86) fs *= (w * 0.86) / tw;
+      return fs;
     });
-  }, 512, 256);
+    const total = sizes.reduce((a, b) => a + b * 1.12, 0);
+    let y = h / 2 - total / 2;
+    lines.forEach((l, i) => {
+      ctx.font = `900 ${sizes[i]}px "Arial Black", Arial, sans-serif`;
+      y += sizes[i] * 1.12;
+      ctx.fillText(l, w / 2, y - sizes[i] * 0.56 + sizes[i] * 0.06);
+    });
+  }, 1024, 512);
   const g = new THREE.Group();
   // (sin combar a mano alzada: la chapa de detrás, al doblarse, atravesaba el panel y tapaba medio letrero)
   g.userData.comicBent = true;
@@ -1962,7 +1974,9 @@ export class Level2 implements Level {
       val.position.set(-10.17, 2.63, 0);
       g.add(val);
     }
-    const sign = makeSign(isM ? ['CAFETERÍA', 'MARCIAL'] : name.split(' ').length > 2 ? [name.split(' ')[0], name.split(' ').slice(1).join(' ')] : [name], isM ? '#b8322a' : '#5a4632');
+    // (5.1.0) Todos del mismo color: el de Marcial, rojo, daba la pista. Y más grandes, para leerlos en marcha
+    const sign = makeSign(isM ? ['CAFETERÍA', 'MARCIAL'] : name.split(' ').length > 2 ? [name.split(' ')[0], name.split(' ').slice(1).join(' ')].map((s) => s.toUpperCase()) : [name.toUpperCase()], '#5a4632', true);
+    sign.scale.setScalar(1.7);
     // (4.4.2: en el arcén de la derecha, del lado del local y ANTES de llegar, para verlo venir; antes estaba
     // pasado el local, a la izquierda, y medio cartel encima de la carretera)
     sign.position.set(9.6, 0, -11);

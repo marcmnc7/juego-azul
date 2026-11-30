@@ -1563,7 +1563,8 @@ export class Level1 implements Level {
       // De cerca, centrada entre los dos (en vertical, centrada en ella dejaba a Marc fuera del plano) y algo más lejos
       const portrait = (this.camera as THREE.PerspectiveCamera).aspect < 1;
       this.walker.camPivot = close ? this.camMid.copy(pp).lerp(this.marc.root.position, 0.5) : null;
-      this.walker.camera(this.camera, intro ? dt * 0.35 : dt, this.world.colliders, close ? (portrait ? 5.4 : 3.6) : ending ? 6.5 : intro ? 11 : 5.4, close ? 2.3 : ending ? 4.2 : intro ? 6 : 2.9);
+      // (5.1.0) En el final del cap. 9, la cámara más cerca: más lejos, las sillas y mesas de Sa Font tapaban a la pareja
+      this.walker.camera(this.camera, intro ? dt * 0.35 : dt, this.world.colliders, close ? (portrait ? 5.4 : 3.6) : ending ? (this.V.findFirst ? 4.5 : 6.5) : intro ? 11 : 5.4, close ? 2.3 : ending ? (this.V.findFirst ? 3.2 : 4.2) : intro ? 6 : 2.9);
     }
     this.world.sun.follow(pp);
     this.world.sky.update(this.camera, dt);

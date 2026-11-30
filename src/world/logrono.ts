@@ -249,7 +249,8 @@ export function buildLogronoTown(z0: number) {
     }
     for (let k = 0; k < 6; k++) {
       const a = (k + 0.5) / 6;
-      m.add(G.box, 0xe8e4da, 0, DECK * a + 0.07, zc - dir * (L / 2) * (1 - a * 2), tilt, 0, 0, 0.14, 0.02, 1.6);
+      // (5.1.0) La altura iba al revés: arriba donde la rampa toca el suelo (las rayas salían volando) y hundidas junto al puente
+      m.add(G.box, 0xe8e4da, 0, DECK * (1 - a) + 0.07, zc - dir * (L / 2) * (1 - a * 2), tilt, 0, 0, 0.14, 0.02, 1.6);
     }
   }
   for (let k = 0; k < 4; k++) m.add(G.box, 0xe8e4da, 0, DECK + 0.05, z0 - 13 + k * 9, 0, 0, 0, 0.14, 0.02, 1.6);

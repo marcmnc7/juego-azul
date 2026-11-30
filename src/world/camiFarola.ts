@@ -541,6 +541,8 @@ export class TaxiRide {
   private v = 5;
   private vmax = 10;
   private lampZ: number[] = [];
+  /** (5.1.0) Los halos de las farolas: pegados a la cámara no se dibujan (pasaban enormes por una esquina). */
+  private halos: THREE.Sprite[] = [];
   private moths: THREE.Points;
   private lampA = new THREE.Vector3();
   private lampB = new THREE.Vector3();
@@ -887,6 +889,7 @@ export class TaxiRide {
       s.position.set(-5.42, 7.9, z);
       s.scale.setScalar(3);
       sc.add(s);
+      this.halos.push(s);
     }
     // Los faroles de las cancelas
     const small = new THREE.SpriteMaterial({ map: glowTexture(), color: 0xffbb70, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.8 });
@@ -1036,6 +1039,7 @@ export class TaxiRide {
    * últimos metros va más despacio, sin pararse en mitad del camino).
    */
   update(dt: number, camera: THREE.PerspectiveCamera, hold = false) {
+    for (const h of this.halos) h.visible = camera.position.distanceTo(h.position) > 6;
     this.t += dt;
     // Acelera fuerte hasta su velocidad (4,5 m/s²) y la mantiene; no frena al final: la escena siguiente lo recoge
     // en marcha por la calle de casa

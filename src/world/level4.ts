@@ -185,6 +185,8 @@ export class Level4 implements Level {
   private mpDone = false;
   /** Se ha despedido de la tertulia del Imperi (si no, no se va). */
   private saidBye = false;
+  /** (5.1.0) Tiempo en el Bar Imperi sin ir a Pins: a los 5 min, el chat de la recogida sale solo. */
+  private pinsWait = 0;
   private byeNag = false;
   /** En el jardín: el susto de la luz a medio camino (sin que haya hecho ruido). */
   private sneakFreezeT = 0;
@@ -213,6 +215,8 @@ export class Level4 implements Level {
   private barPeople: Person[] = [];
   /** Gente suelta por Ses Voltes y la Plaça Espanya (de dos en dos): solo saludan. */
   private passers: { p: Person; male: boolean }[] = [];
+  /** (5.1.0) Gente que pasea por el centro, de una punta a otra de su tramo de calle (se aparta de Azul). */
+  private strollers: { p: Person; male: boolean; ax: 'x' | 'z'; fixed: number; a0: number; a1: number; at: number; dir: number; wait: number; c: { x: number; z: number; r: number } }[] = [];
   /** Cuánto lleva cada uno tumbado (para asentarlo en la toalla mientras la postura termina de llegar). */
   private lieSettle = new Map<Person, number>();
   /** La sombra de contacto de cada uno, tumbado en su toalla (siempre, haya sombras reales o no). */
@@ -294,7 +298,7 @@ export class Level4 implements Level {
     this.gate = street.gate;
     this.lampPosts = street.posts;
     // Ciutadella, la misma que en Sant Joan: de noche, con coches, el Imperi abierto con su terraza y poca gente
-    buildCiutadella(sc, this.colliders, BORN_O, { night: true, cars: true, terrace: true });
+    this.crowns = buildCiutadella(sc, this.colliders, BORN_O, { night: true, cars: true, terrace: true }).crowns;
     // Tres que siguen de tertulia en la terraza del Imperi, de pie en la acera alrededor de la mesa del sur (con los que estaba ella;
     // en la otra mesa está el recuerdo de «la cola»)
     const B = BORN_O;
@@ -329,6 +333,7 @@ export class Level4 implements Level {
       this.colliders.push({ minX: p.root.position.x - 0.3, maxX: p.root.position.x + 0.3, minZ: p.root.position.z - 0.3, maxZ: p.root.position.z + 0.3, round: true });
     }
     this.colliders.push(...street.colliders, this.carBox);
+    this.buildStrollers(sc);
     // Entre el muro del vecino y el de la casa siguiente queda un hueco hacia los jardines: cerrado
     this.colliders.push({ minX: 13.3, maxX: 16, minZ: STREET.wallZ - 0.3, maxZ: STREET.wallZ + 0.3, low: true });
     this.car.root.rotation.y = Math.PI / 2;
@@ -977,9 +982,15 @@ export class Level4 implements Level {
 
   // ---------------- Bucle ----------------
 
+  private crowns: THREE.Mesh[] = [];
   update(dt: number) {
     this.t += dt;
     this.fx.update(dt);
+    // (5.1.0) Las copas de la Plaça Espanya, con la cámara debajo o dentro, no se dibujan (tapaban un tercio de arriba)
+    for (const cr of this.crowns) {
+      const c = cr.userData.center as THREE.Vector3, cp = this.camera.position;
+      cr.visible = !(Math.hypot(cp.x - c.x, cp.z - c.z) < 4.4 && cp.y < 6.8);
+    }
     this.gateWho.length = 0;
     for (const p of [this.player, this.gas]) if (p.root.visible) this.gateWho.push(p.root.position);
     this.gate.update(dt, this.gateWho, this.camera.position);
@@ -1003,6 +1014,7 @@ export class Level4 implements Level {
 
     // La tertulia del Imperi: uno habla y los otros escuchan (solo mientras se está por el Born)
     if (pp.x < -500) this.barPeople.forEach((p, i) => animatePerson(p, dt, (Math.floor(this.t / 4) % 3) === i ? 'talk' : 'idle'));
+    if (pp.x < -450) this.updateStrollers(dt);
     if (pp.x < -450) this.passers.forEach((w, i) => animatePerson(w.p, dt, (Math.floor(this.t / 3.5 + (i >> 1)) % 2) === (i & 1) ? 'talk' : 'idle'));
     if (this.phase === 'diving') this.updateDive(dt);
     else if (this.phase === 'climbing') this.updateClimb(dt);
@@ -1019,6 +1031,7 @@ export class Level4 implements Level {
       this.walker.traction = swimming ? 0.28 : 1;
       this.solids.length = 0;
       if (this.phase !== 'toTowels') this.solids.push({ x: this.gas.root.position.x, z: this.gas.root.position.z, r: 0.35 });
+      if (this.phase === 'atBar') this.solids.push(...this.strollers.map((s) => s.c));
       const bounds = swimming
         ? { minX: POOL.minX + 0.85, maxX: POOL.maxX - 0.85, minZ: POOL.minZ + 0.85, maxZ: POOL.maxZ - 0.85 } // (tumbado, la cabeza va por delante)
         : this.phase === 'intro' || this.phase === 'atBar'
@@ -1671,10 +1684,104 @@ export class Level4 implements Level {
     bark('Margaux', 'Silencio full 🤫');
   }
 
+  /**
+   * (5.1.0) Más gente por el centro: paseantes que van y vienen por un tramo libre de calle (sin cruzarse con la
+   * terraza del Imperi, la acera de Pins ni el carril por donde llega el coche).
+   */
+  private buildStrollers(sc: THREE.Scene) {
+    const A = BAR_AREA;
+    const free = (x: number, z: number) =>
+      x > A.minX + 0.8 && x < A.maxX - 0.8 && z > A.minZ + 0.8 && z < A.maxZ - 0.8 &&
+      Math.hypot(x - FRIENDS.x, z - FRIENDS.z) > 4 && Math.hypot(x - PINS.x, z - PINS.z) > 4 && Math.abs(z - PINS_LANE) > 2.6 &&
+      !this.colliders.some((c) => x > c.minX - 0.5 && x < c.maxX + 0.5 && z > c.minZ - 0.5 && z < c.maxZ + 0.5) &&
+      !this.passers.some((w) => Math.hypot(x - w.p.root.position.x, z - w.p.root.position.z) < 2);
+    const looks: [PersonLook, string, boolean][] = [
+      [{ skin: 0xe8b894, shirt: 0x3a3a3a, pants: 0x2a2a2a, hair: 0x2b1d14, hairStyle: 'short', male: true }, 'extra_h2', true],
+      [{ skin: 0xf0c8a6, shirt: 0xd7263d, pants: 0x3b4a6b, hair: 0x6b3f22, hairStyle: 'long' }, 'extra_m1', false],
+      [{ skin: 0xd9a27c, shirt: 0xf4d35e, pants: 0x222222, hair: 0x111111, hairStyle: 'short', male: true }, 'extra_h3', true],
+      [{ skin: 0xe2b48c, shirt: 0x1b998b, pants: 0x2a2a2a, hair: 0x5a3a22, hairStyle: 'pony' }, 'extra_m2', false],
+      [{ skin: 0xc98e64, shirt: 0xffffff, pants: 0x3b4a6b, hair: 0x2b1d14, hairStyle: 'short', male: true }, 'extra_h4', true],
+      [{ skin: 0xf0c8a6, shirt: 0x8a4fa0, pants: 0x222222, hair: 0xb07a3a, hairStyle: 'long' }, 'extra_m1', false],
+      [{ skin: 0xe8b894, shirt: 0x2f5d8a, pants: 0x2a2a2a, hair: 0x9a9a9a, hairStyle: 'short', male: true }, 'extra_mayor_h', true],
+      [{ skin: 0xf0c8a6, shirt: 0xc0a080, pants: 0x3b4a6b, hair: 0xb0b0b0, hairStyle: 'bun' }, 'extra_mayor_m', false],
+      [{ skin: 0xe2b48c, shirt: 0xe07a3a, pants: 0x2a2a2a, hair: 0x2b1d14, hairStyle: 'short', male: true }, 'extra_h1', true],
+      [{ skin: 0xd9a27c, shirt: 0x2a6a4a, pants: 0x3b4a6b, hair: 0x5a3a22, hairStyle: 'long' }, 'extra_m2', false],
+    ];
+    let tries = 0;
+    for (const [look, key, male] of looks) {
+      while (tries++ < 4000) {
+        const x = A.minX + Math.random() * (A.maxX - A.minX), z = A.minZ + Math.random() * (A.maxZ - A.minZ);
+        if (!free(x, z)) continue;
+        const ax: 'x' | 'z' = Math.random() < 0.6 ? 'x' : 'z';
+        const at = (v: number) => (ax === 'x' ? free(v, z) : free(x, v));
+        const base = ax === 'x' ? x : z;
+        let a0 = base, a1 = base;
+        while (a0 > base - 12 && at(a0 - 0.4)) a0 -= 0.4;
+        while (a1 < base + 12 && at(a1 + 0.4)) a1 += 0.4;
+        if (a1 - a0 < 6) continue;
+        // (y que no pasee por donde ya pasea otro)
+        if (this.strollers.some((s) => s.ax === ax && Math.abs(s.fixed - (ax === 'x' ? z : x)) < 1.5 && s.a0 < a1 && s.a1 > a0)) continue;
+        const p = makePerson(castLook(look, key));
+        const c = { x, z, r: 0.33 };
+        const s = { p, male, ax, fixed: ax === 'x' ? z : x, a0, a1, at: base, dir: Math.random() < 0.5 ? 1 : -1, wait: Math.random() * 2, c };
+        p.root.position.set(x, 0, z);
+        sc.add(p.root);
+        this.strollers.push(s);
+        break;
+      }
+    }
+  }
+
+  /** Los paseantes: andan por su tramo y dan media vuelta al final o si tienen a Azul (o a Gas) delante. */
+  private updateStrollers(dt: number) {
+    const pp = this.player.root.position, gp = this.gas.root.position;
+    for (const s of this.strollers) {
+      const r = s.p.root;
+      if (s.wait > 0) {
+        s.wait -= dt;
+        animatePerson(s.p, dt, 'idle');
+        continue;
+      }
+      const v = 1.05 * dt * s.dir;
+      const nx = s.ax === 'x' ? s.at + v : s.fixed, nz = s.ax === 'z' ? s.at + v : s.fixed;
+      const blocked = [pp, gp].some((q) => Math.hypot(nx - q.x, nz - q.z) < 1.1 && (s.ax === 'x' ? (q.x - r.position.x) * s.dir : (q.z - r.position.z) * s.dir) > 0);
+      if (blocked || s.at + v < s.a0 || s.at + v > s.a1) {
+        s.dir = -s.dir;
+        s.wait = blocked ? 0.6 : 1 + Math.random() * 2;
+        continue;
+      }
+      s.at += v;
+      r.position.set(nx, 0, nz);
+      r.rotation.y = s.ax === 'x' ? (s.dir > 0 ? Math.PI / 2 : -Math.PI / 2) : s.dir > 0 ? 0 : Math.PI;
+      s.c.x = nx;
+      s.c.z = nz;
+      animatePerson(s.p, dt, 'walk');
+    }
+  }
+
   /** Bar Imperi → Pins: al llegar, el chat real de la recogida mientras llega el coche azul. */
   private updatePickup(dt: number) {
     const pp = this.player.root.position;
     const atPins = Math.hypot(pp.x - PINS.x, pp.z - PINS.z) < 2.4;
+    // (5.1.0) Si lleva 5 minutos sin ir a Pins, el chat sale solo: un fundido y ella ya está allí, esperando
+    if (!this.pickedUp && !this.busy && this.carT === 0) {
+      this.pinsWait += dt;
+      if (this.pinsWait > 300 && !atPins) {
+        this.pinsWait = -1e9;
+        this.busy = true;
+        this.walker.stop();
+        this.input.reset();
+        this.hud.setAction(null);
+        fadeFlash(() => {
+          this.saidBye = true;
+          this.player.root.position.set(PINS.x, 0, PINS.z);
+          this.walker.facing = this.walker.yaw = Math.atan2(CAR_FAR_X - PINS.x, PINS_LANE - PINS.z);
+          this.player.root.rotation.y = this.walker.facing;
+          this.busy = false;
+        }, 400);
+        return;
+      }
+    }
     if (atPins && !this.saidBye && !this.byeNag) {
       this.byeNag = true;
       bark('Margaux', NIGHT.noBye);

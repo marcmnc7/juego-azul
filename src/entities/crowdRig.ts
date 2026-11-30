@@ -5,6 +5,9 @@ import { rotateWorld, twoBone } from './embrace';
 import { TEMPLATES, crowdTemplate, vatTime, type KindData } from './rig';
 /** (5.0.0) A qué distancia de la cámara no se dibuja a la gente: 1,8 m; en el cap. 1, 1,3 (como cuando lo jugó). */
 export const vatHide = { value: 1.8 };
+/** (5.1.0) Más lejos de esto de la cámara del juego (vatEye), no se dibuja: solo en Ciutadella (cap. 6), con 290 personas. */
+export const vatFar = { value: 1e9 };
+export const vatEye = { value: new THREE.Vector3() };
 import type { CrowdPose, PersonLook } from './models';
 
 // Multitud con los mismos personajes glTF y la misma captura de movimiento, pero horneada en
@@ -330,7 +333,18 @@ uniform highp sampler2D vatNrm;
 uniform float vatV;
 uniform float vatTime;
 uniform float vatHide;
+uniform float vatFar;
+uniform vec3 vatEye;
 attribute vec4 iAnim;
+// (5.1.0) Lejos de la cámara del juego (vatEye, no la de la sombra), la persona no se dibuja ni se anima
+bool vatOff() {
+  #ifdef USE_INSTANCING
+    vec4 w = modelMatrix * instanceMatrix * vec4(0.0, 1.2, 0.0, 1.0);
+    return distance(w.xyz, vatEye) > vatFar;
+  #else
+    return false;
+  #endif
+}
 vec3 vatFetch(highp sampler2D t, float frame) {
   float idx = frame * vatV + float(gl_VertexID);
   float y = floor(idx / ${W}.0);
@@ -352,22 +366,31 @@ function vatify(mat: THREE.Material, part: VatPart) {
     sh.uniforms.vatV = { value: part.V };
     sh.uniforms.vatTime = vatTime;
     sh.uniforms.vatHide = vatHide;
+    sh.uniforms.vatFar = vatFar;
+    sh.uniforms.vatEye = vatEye;
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\n' + VAT_COMMON)
       .replace(
         '#include <beginnormal_vertex>',
-        `float vf0, vf1, vfa;
-        vatFrame(vf0, vf1, vfa);
-        vec3 objectNormal = normalize(mix(vatFetch(vatNrm, vf0), vatFetch(vatNrm, vf1), vfa));
+        `vec3 objectNormal = vec3(0.0, 1.0, 0.0);
+        if (!vatOff()) {
+          float vf0, vf1, vfa;
+          vatFrame(vf0, vf1, vfa);
+          objectNormal = normalize(mix(vatFetch(vatNrm, vf0), vatFetch(vatNrm, vf1), vfa));
+        }
         #ifdef USE_TANGENT
           vec3 objectTangent = vec3( tangent.xyz );
         #endif`,
       )
       .replace(
         '#include <begin_vertex>',
-        `float vp0, vp1, vpa;
-        vatFrame(vp0, vp1, vpa);
-        vec3 transformed = mix(vatFetch(vatPos, vp0), vatFetch(vatPos, vp1), vpa);`,
+        `bool vatGone = vatOff();
+        vec3 transformed = vec3(0.0);
+        if (!vatGone) {
+          float vp0, vp1, vpa;
+          vatFrame(vp0, vp1, vpa);
+          transformed = mix(vatFetch(vatPos, vp0), vatFetch(vatPos, vp1), vpa);
+        }`,
       )
       // Quien queda pegado a la cámara no se dibuja (antes un brazo o una espalda llenaban media pantalla; y a 1,3 m el
       // móvil de alguien aún salía como un bloque negro gigante)
@@ -376,7 +399,7 @@ function vatify(mat: THREE.Material, part: VatPart) {
         `#include <project_vertex>
         #ifdef USE_INSTANCING
           vec4 vatWho = modelMatrix * instanceMatrix * vec4(0.0, 1.2, 0.0, 1.0);
-          if (distance(vatWho.xyz, cameraPosition) < vatHide) gl_Position = vec4(0.0, 0.0, -2.0, 1.0);
+          if (vatGone || distance(vatWho.xyz, cameraPosition) < vatHide) gl_Position = vec4(0.0, 0.0, -2.0, 1.0);
         #endif`,
       );
   };

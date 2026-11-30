@@ -78,6 +78,8 @@ export interface Ciutadella {
   group: THREE.Group;
   /** Halos de faroles y farolas (Ses Voltes, Plaça Espanya, Pins): de noche se ven. */
   halos: THREE.Sprite[];
+  /** (5.1.0) Las copas de los árboles de la Plaça Espanya, aparte: el capítulo las esconde con la cámara debajo. */
+  crowns: THREE.Mesh[];
   /** Los de las farolas del Born (su propio material). */
   bornHalos: THREE.Sprite[];
 }
@@ -86,12 +88,13 @@ export interface Ciutadella {
 export function buildCiutadella(sc: THREE.Scene, colliders: Box2[], origin: THREE.Vector3, o: CiutadellaOpts = {}): Ciutadella {
   const b = new Builder(sc, colliders, origin, o);
   b.buildTown();
-  return { group: b.g, halos: b.halos, bornHalos: b.bornHalos };
+  return { group: b.g, halos: b.halos, bornHalos: b.bornHalos, crowns: b.crowns };
 }
 
 class Builder {
   readonly g = new THREE.Group();
   readonly halos: THREE.Sprite[] = [];
+  readonly crowns: THREE.Mesh[] = [];
   readonly bornHalos: THREE.Sprite[] = [];
   private hd: TownHD | null = new TownHD();
   private v1 = new THREE.Vector3();
@@ -320,7 +323,12 @@ class Builder {
     this.facade(m, STREET.maxX, ESPANYA.maxX, ESPANYA.minZ, 1, 2);
     for (const [x, z] of [[74, -8], [74, 8], [86, -8], [86, 8], [80, -9.5], [80, 9.5]]) {
       m.add(G.cyl, 0x6b5a40, x, 1.5, z, 0, 0, 0, 0.35, 3, 0.35);
-      m.add(G.sphere, 0x2f6b3a, x, 4, z, 0, 0, 0, 3.6, 2.8, 3.6);
+      const cm = new Merger();
+      cm.add(G.sphere, 0x2f6b3a, x, 4, z, 0, 0, 0, 3.6, 2.8, 3.6);
+      const crown = cm.mesh();
+      crown.userData.center = new THREE.Vector3(x, 4, z).add(this.origin);
+      this.g.add(crown);
+      this.crowns.push(crown);
       this.col({ minX: x - 0.3, maxX: x + 0.3, minZ: z - 0.3, maxZ: z + 0.3 });
     }
     // Farolas fernandinas en la Plaça Espanya, como las del Born (antes, dos halos flotando en mitad de la plaza)

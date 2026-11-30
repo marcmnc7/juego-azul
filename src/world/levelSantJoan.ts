@@ -340,6 +340,7 @@ export class LevelSantJoan implements Level {
     // Ciutadella (compartida con el capítulo 2): de día, con banderas, el Imperi sin terraza y sin coches
     const town = buildCiutadella(sc, this.colliders, new THREE.Vector3(0, 0, 0), { fiesta: true, terrace: false });
     this.halos.push(...town.halos, ...town.bornHalos);
+    this.crowns = town.crowns;
     {
       // Ciutadella sigue alrededor: manzanas de casas y lomas al fondo
       const core = collidersBox(this.colliders);
@@ -705,6 +706,8 @@ export class LevelSantJoan implements Level {
 
   private sendLocation() {
     this.phase = 'coming';
+    this.comingBest = Infinity;
+    this.comingStuck = 0;
     this.busy = false;
     this.spotted = false;
     audio.luck();
@@ -810,8 +813,16 @@ export class LevelSantJoan implements Level {
     return null;
   }
 
+  private comingBest = Infinity;
+  private comingStuck = 0;
+  private crowns: THREE.Mesh[] = [];
   update(dt: number) {
     this.t += dt;
+    // (5.1.0) Las copas de la Plaça Espanya, con la cámara debajo o dentro, no se dibujan (tapaban un tercio de arriba)
+    for (const cr of this.crowns) {
+      const c = cr.userData.center as THREE.Vector3, cp = this.camera.position;
+      cr.visible = !(Math.hypot(cp.x - c.x, cp.z - c.z) < 4.4 && cp.y < 6.8);
+    }
     // (el botón fijo: 📷 en la foto exacta, 🌰 con las avellanes; si no, ✋)
     // (4.4.12) Fijo mientras duran las avellanas y la foto exacta; si no, según el contexto
     this.hud.setIcon(this.phase === 'exact' ? '📷' : this.phase === 'nuts' ? '🌰' : null);
@@ -887,7 +898,17 @@ export class LevelSantJoan implements Level {
         }
         if (d > 1.3) {
           // Viene hacia ella esquivando a la gente, con su arranque y su frenada
-          steerTo(this.gas.root, this.gasSteer, pp.x - ((pp.x - g.x) / d) * 1.2, pp.z - ((pp.z - g.z) / d) * 1.2, 2.2, dt, this.people, 3.5, 0.32, undefined, this.colliders);
+          // (5.1.0) …y si en 4 s no se ha acercado (atascado entre gente y bancos), va derecho hacia ella
+          if (d < this.comingBest - 0.3) {
+            this.comingBest = d;
+            this.comingStuck = 0;
+          } else this.comingStuck += dt;
+          if (this.comingStuck > 4) {
+            const st = Math.min(d - 1.2, 2.2 * dt);
+            g.x += ((pp.x - g.x) / d) * st;
+            g.z += ((pp.z - g.z) / d) * st;
+            this.gas.root.rotation.y = Math.atan2(pp.x - g.x, pp.z - g.z);
+          } else steerTo(this.gas.root, this.gasSteer, pp.x - ((pp.x - g.x) / d) * 1.2, pp.z - ((pp.z - g.z) / d) * 1.2, 2.2, dt, this.people, 3.5, 0.32, undefined, this.colliders);
           animatePerson(this.gas, dt, 'walk');
         } else this.meet();
       } else if (this.phase === 'cross' && this.cross) {

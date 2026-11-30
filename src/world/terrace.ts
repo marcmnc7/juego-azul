@@ -68,8 +68,10 @@ export class Terrace {
   private tipB = new THREE.Vector3();
   private fingerQ = new THREE.Quaternion();
   private post: ((dt: number) => void) | null = null;
-  private camPos = new THREE.Vector3(1.5, 1.65, -3.3);
-  private camLook = new THREE.Vector3(0.8, 1.4, 1.0);
+  // (5.1.0) Plano amplio, de frente: antes, de cerca y desde el lado de Gas, en vertical solo salía uno de los dos
+  private camPos = new THREE.Vector3(1.4, 2.1, -5.4);
+  private camLook = new THREE.Vector3(0.9, 1.35, 0.2);
+  private camPosV = new THREE.Vector3(1.6, 2.5, -8.4);
   /** Punto de la mesa en coordenadas de mundo, para tocar. */
   readonly tableTop = new THREE.Vector3(0, 0.8, 0);
 
@@ -264,7 +266,7 @@ export class Terrace {
 
   /** Coloca la cámara en el plano de la mesa. */
   frame(camera: THREE.PerspectiveCamera) {
-    camera.position.copy(this.camPos);
+    camera.position.copy(camera.aspect < 1 ? this.camPosV : this.camPos);
     camera.lookAt(this.camLook);
   }
 
@@ -443,7 +445,7 @@ export class Terrace {
         leanTorso(this.azul, 0, 0, 0);
       }
     }
-    camera.position.lerp(this.camPos, Math.min(1, dt * 2));
+    camera.position.lerp(camera.aspect < 1 ? this.camPosV : this.camPos, Math.min(1, dt * 2));
     camera.lookAt(this.camLook);
     this.sky.update(camera, dt);
   }

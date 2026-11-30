@@ -606,7 +606,7 @@ export const CENA = {
   /** El día, desde la tarde: el plan con Gas (a qué hora bajan tus padres) y luego qué se cocina. */
   dayIntro: [{ who: 'Narrador', text: '13 de julio de 2026. Esta noche tus padres bajan a cenar fuera. Y tú tienes un plan.' }] as Line[],
   menuIntro: [{ who: 'Narrador', text: '19:43. Falta lo más importante: qué se cocina.' }] as Line[],
-  intro: [{ who: 'Narrador', text: 'Sa Farola, 13 de julio de 2026. Tus padres salen a cenar. Gas espera en un lugar estratégico, con la moto.' }] as Line[],
+  intro: [{ who: 'Narrador', text: 'Sa Farola. Gas espera en un lugar estratégico, con la moto.' }] as Line[], // (5.1.0) sin repetir lo de dayIntro
   /** Lo que le vas escribiendo mientras tus padres no acaban de irse (mensajes tuyos de esa noche). */
   waitEvents: ['Aun estan', 'Sale mi padre ahora', 'Que hace mi padre top', 'Tio'],
   // Gas llega y espera en la cancela. (La primera sale del chat de esa tarde, «Cuando me digas voy y tardo 30 sec»;
@@ -914,7 +914,7 @@ export const ECLIPSE = {
   totalityNag: 'Quítatelas, que dura nada',
   end: [
     { who: 'Narrador', text: 'La luna tapa el sol. Se hace de noche un momento.' },
-    { who: 'Narrador', text: 'Y una foto de los dos, con las gafas puestas, en el momento exacto.' },
+    { who: 'Narrador', text: 'Y una foto del sol, mordido, justo en el momento exacto.' }, // (5.1.0) como la de la tarjeta
   ] as Line[],
   stats: (rounds: number, parkTries: number) => [['Rondas de Love Letter', `${rounds}`], ['Golpes aparcando', `${parkTries}`]] as [string, string][],
 };

@@ -404,7 +404,7 @@ export function chapterComplete(n: number, result: LevelResult | undefined, gift
       fan.append(t);
     });
     b.append(fan, el('p', 'wn-hint', 'Toca para verlos'));
-    beats.push({ el: b, label: () => (nextTeaser ? 'Seguir' : 'Volver al menú') });
+    beats.push({ el: b, label: () => (nextTeaser || n === 9 ? 'Seguir' : 'Volver al menú') }); // (5.1.0) tras el 9 vienen los créditos
   }
 
   // 4 · El siguiente

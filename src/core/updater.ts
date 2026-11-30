@@ -25,6 +25,30 @@ let stuckTimer = 0;
 let isSafe: () => boolean = () => true;
 let announce: (msg: string) => void = () => {};
 
+// (5.1.0) Al abrir la app (y al volver a ella fuera de un capítulo), bloqueada mientras se mira si hay una versión
+// nueva: así nunca empieza a jugar con la vieja. Sin conexión, se quita en unos segundos y se juega con la que hay.
+let lockEl: HTMLElement | null = null;
+let lockTimer = 0;
+function lock(msg: string) {
+  if (!lockEl) {
+    lockEl = document.createElement('div');
+    lockEl.className = 'upd-lock';
+    lockEl.style.cssText =
+      'position:fixed;inset:0;z-index:100000;display:grid;place-items:center;background:rgba(12,16,34,.92);color:#fff8ec;font:600 17px/1.4 -apple-system,system-ui,sans-serif;text-align:center;padding:24px;touch-action:none';
+    for (const ev of ['pointerdown', 'pointerup', 'click', 'touchstart', 'touchend']) lockEl.addEventListener(ev, (e) => (e.stopPropagation(), e.preventDefault()), { passive: false });
+    document.body.append(lockEl);
+  }
+  lockEl.innerHTML = `<div><div style="font-size:34px;margin-bottom:10px;animation:updSpin 1.2s linear infinite;display:inline-block">✨</div><div>${msg}</div></div><style>@keyframes updSpin{to{transform:rotate(360deg)}}</style>`;
+  clearTimeout(lockTimer);
+  // (pase lo que pase, nunca se queda bloqueada más de un minuto)
+  lockTimer = window.setTimeout(unlock, 60000);
+}
+function unlock() {
+  clearTimeout(lockTimer);
+  lockEl?.remove();
+  lockEl = null;
+}
+
 /** Lo último que se sabe de internet (null si aún no se ha mirado o no hay conexión). */
 export const latestInfo = () => latest;
 export const updateReady = () => ready;
@@ -36,6 +60,7 @@ export function initUpdater(opts: { safe: () => boolean; toast: (msg: string) =>
   isSafe = opts.safe;
   announce = opts.toast;
   if (!opts.enabled || !('serviceWorker' in navigator)) return;
+  lock('Comprobando actualizaciones…');
   navigator.serviceWorker
     .register('sw.js', { updateViaCache: 'none' })
     .then((r) => {
@@ -58,14 +83,19 @@ export function initUpdater(opts: { safe: () => boolean; toast: (msg: string) =>
       r.addEventListener('updatefound', () => watch(r.installing));
       void check();
     })
-    .catch((e) => console.warn('[pwa]', e));
+    .catch((e) => (console.warn('[pwa]', e), unlock()));
   // Cuando la nueva toma el mando, se recarga (solo pasa después de pedírselo nosotros, o en la primera instalación)
   let had = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.addEventListener('controllerchange', () => {
     if (!had) return void (had = true);
     location.reload();
   });
-  document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && void check());
+  // (al volver a la app: si no está en mitad de un capítulo, también se bloquea mientras mira)
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'visible') return;
+    if (isSafe() && !applying) lock('Comprobando actualizaciones…');
+    void check();
+  });
   window.addEventListener('online', () => void check());
   setInterval(() => document.visibilityState === 'visible' && void check(), 30 * 60 * 1000);
 }
@@ -75,16 +105,22 @@ export function check(): Promise<void> {
   if (checking) return checking;
   checking = (async () => {
     try {
-      const r = await fetch(`version.json?t=${Date.now()}`, { cache: 'no-store' });
-      if (!r.ok) return;
+      // (sin respuesta en 8 s, como sin conexión: se juega con la que hay)
+      const ctl = new AbortController();
+      const to = setTimeout(() => ctl.abort(), 8000);
+      const r = await fetch(`version.json?t=${Date.now()}`, { cache: 'no-store', signal: ctl.signal }).finally(() => clearTimeout(to));
+      if (!r.ok) return unlock();
       latest = (await r.json()) as Latest;
       emit();
-      if (latest.version === BUILD || !reg) return;
-      // Hay una más nueva: que el navegador la busque (con sw.js también sin caché)
+      if (latest.version === BUILD || !reg) return unlock();
+      // Hay una más nueva: que el navegador la busque (con sw.js también sin caché). Bloqueada hasta que se aplique
+      if (lockEl) lock('Descargando la versión nueva…');
+      if (ready) return tryApply();
       await reg.update().catch(() => {});
       watchStuck();
     } catch {
       /* sin conexión: ya se mirará */
+      unlock();
     } finally {
       checking = null;
     }
@@ -98,6 +134,14 @@ function watchStuck() {
   stuckTimer = window.setTimeout(() => {
     if (!latest || latest.version === BUILD || ready || applying) return;
     if (reg?.installing) return watchStuck();
+    // (5.1.0) El plan B, una sola vez por versión: si ni así llega, que juegue con la que tiene (sin recargar en bucle)
+    let tried = false;
+    try {
+      tried = sessionStorage.getItem('margaux-hard') === latest.version;
+    } catch {
+      /* sin sessionStorage */
+    }
+    if (tried) return unlock();
     if (isSafe()) void hardRefresh();
   }, 25000);
 }
@@ -119,6 +163,11 @@ export async function hardRefresh() {
   if (applying) return;
   applying = true;
   backupSave();
+  try {
+    if (latest) sessionStorage.setItem('margaux-hard', latest.version);
+  } catch {
+    /* sin sessionStorage */
+  }
   announce('✨ Actualizando el juego…');
   try {
     const regs = await navigator.serviceWorker.getRegistrations();

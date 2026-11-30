@@ -1580,8 +1580,9 @@ export class LevelMoto implements Level {
       // La presentación, la mochila y el final: la costa desde lo alto, de postal, con un barrido lento
       const a = this.frame(0.33 * this.len);
       const b = this.frame(0.6 * this.len);
-      pos = this.v1.copy(a.p).addScaledVector(a.r, -38).setY(26);
-      look = b.p.clone().addScaledVector(b.r, 55).addScaledVector(b.t, Math.sin(this.t * 0.05) * 25).setY(0);
+      // (5.1.0) Desde el lado del mar mirando a la costa: antes, desde la montaña, era casi todo ladera
+      pos = this.v1.copy(a.p).addScaledVector(a.r, 40).setY(22);
+      look = b.p.clone().addScaledVector(b.r, -12).addScaledVector(b.t, Math.sin(this.t * 0.05) * 25).setY(-5);
       rate = 1;
     }
     // Al empezar una fase o si la moto salta lejos (modo prueba), la cámara ya está en su sitio: no cruza el mapa

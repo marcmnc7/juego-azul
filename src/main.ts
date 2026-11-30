@@ -24,7 +24,7 @@ import { LevelAniversario } from './world/levelAniversario';
 import type { Level, LevelResult } from './world/level';
 import { applyShadows, MOBILE, quality, settleAmbient, Sky, toon } from './core/gfx';
 import { clearRigPeople, preloadRig, updateRigPeople, ensureVRMs, releaseVRMs, rigPeopleList } from './entities/rig';
-import { ensureCrowd, vatHide } from './entities/crowdRig';
+import { ensureCrowd, vatHide, vatFar, vatEye } from './entities/crowdRig';
 import { initClock, faking } from './core/calendar';
 import { preloadDonkey } from './entities/donkeyHD';
 import { preloadVehicles } from './entities/vehiclesHD';
@@ -193,6 +193,11 @@ const input = new Input(canvas, uiRoot);
 // Las misiones usan la misma cámara y el mismo control; al empezar, su escena se prepara como la de un capítulo
 stage.setContext({ camera, input });
 stage.onStart = (sc) => {
+  // (las misiones de fuera de los capítulos, sin recorte por distancia; dentro de un capítulo, lo de ese capítulo)
+  if (!level) {
+    vatFar.value = 1e9;
+    vatHide.value = 1.8;
+  }
   comicScene(sc);
   applyShadows(sc);
   try {
@@ -625,6 +630,7 @@ async function buildLevel(n: number, card: ChapterLoading) {
   levelNo = n;
   // (5.0.0) El cap. 1 ya está jugado: se queda tal cual (la gente se esconde a 1,3 m, como entonces)
   vatHide.value = n === 1 ? 1.3 : 1.8;
+  vatFar.value = n === 6 ? 55 : 1e9;
   const me = new LEVEL_CLASSES[n - 1](camera, input, done, goMap);
   crumb(`cap ${n}: escenario construido`);
   level = me;
@@ -725,7 +731,7 @@ async function dbgSkip(max = 30) {
 if (TEST)
   Object.assign(window, {
     __dbg: {
-      level: () => level, start: (n: number) => startLevel(n), camera, renderer, physLists, THREE, bounds: () => lastBounds, walk: () => lastWalk, quality, juice, cinema, beacon, input, stage, camWorld,
+      level: () => level, start: (n: number) => startLevel(n), camera, renderer, vat: { vatFar, vatEye, vatHide }, physLists, THREE, bounds: () => lastBounds, walk: () => lastWalk, quality, juice, cinema, beacon, input, stage, camWorld,
       shot: () => new Promise<string>((r) => (shotReq = r)),
       /** Dibuja ya el fotograma actual y lo devuelve (para revisar con la página oculta, sin esperar al bucle). */
       snap: () => {
@@ -808,6 +814,7 @@ function frame() {
   debt = Math.min(0.1, raw - dt);
   smoothDt += (dt - smoothDt) * 0.15;
   renderer.info.reset();
+  vatEye.value.copy(camera.position);
   talkFrameUndo();
   // Una misión en marcha (el aparcamiento, la playa…) manda: se dibuja su escena y el capítulo espera
   const mission = stage.current;
