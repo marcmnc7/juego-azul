@@ -37,7 +37,7 @@ import { stage } from './core/stage';
 import { hobbiesFinale, credits } from './ui/finale';
 import { ridingMission } from './world/missions/riding';
 import { surfMission } from './world/missions/surf';
-import { titleScreen, mapScreen, chapterComplete, clearScreens, debugPanel, closeDialogue, newEpoch, chapterCard, setSpeakerResolver, talkingNow, laterHold, toast, comicWord, quizScore, dbgFinishChat, installGate, phoneOnlyGate, countdownScreen, beforeGate, pauseState, openPause, setCastChapter, setTestMode, type ChapterLoading } from './ui/ui';
+import { chatSkip, titleScreen, mapScreen, chapterComplete, clearScreens, debugPanel, closeDialogue, newEpoch, chapterCard, setSpeakerResolver, talkingNow, laterHold, toast, comicWord, quizScore, dbgFinishChat, installGate, phoneOnlyGate, countdownScreen, beforeGate, pauseState, openPause, setCastChapter, setTestMode, type ChapterLoading } from './ui/ui';
 import { ChapterExtras } from './core/extras';
 import { prepareMapIntro, preloadMap, hasMapIntro } from './ui/mapIntro';
 import { TEASERS } from './data/extras';
@@ -173,7 +173,8 @@ function hideOccluders(scene: THREE.Scene) {
     ocD.subVectors(ocA, camera.position).normalize();
     const along = ocC.subVectors(ocB, camera.position).dot(ocD);
     const off = ocC.addScaledVector(ocD, -along).length();
-    if ((d < 1.5 && d < dp - 0.4) || (levelNo !== 1 && along > 0 && along < dp - 0.7 && off < 0.4)) {
+    // (5.2.0: los que pasean con ella, como Gas, Eric o Joy, no: al cruzarse con ella desaparecían un momento)
+    if ((d < 1.5 && d < dp - 0.4) || (levelNo !== 1 && !o.userData.companion && along > 0 && along < dp - 0.7 && off < 0.4)) {
       o.visible = false;
       hiddenNow.push(o);
     }
@@ -448,6 +449,7 @@ const mapOpts = {
 /** Cierra el capítulo en marcha (si lo hay) y todo lo que tenga encima: diálogo y panel de prueba. */
 function leaveLevel() {
   pauseState.on = false;
+  chatSkip.on = false;
   mapIntroNow?.cancel();
   mapIntroNow = null;
   laterHold.on = false;
@@ -628,6 +630,8 @@ async function buildLevel(n: number, card: ChapterLoading) {
   const t0 = performance.now();
   if (SONG_OF[n]) audio.holdForTrack();
   levelNo = n;
+  // (5.2.0) Un capítulo ya completado (o en modo prueba): los chats se pueden saltar
+  chatSkip.on = TEST || data.levelsDone.includes(n);
   // (5.0.0) El cap. 1 ya está jugado: se queda tal cual (la gente se esconde a 1,3 m, como entonces)
   vatHide.value = n === 1 ? 1.3 : 1.8;
   vatFar.value = n === 6 ? 55 : 1e9;

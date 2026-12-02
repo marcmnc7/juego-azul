@@ -520,6 +520,8 @@ export class LevelEclipse implements Level {
     this.getOutT = -1;
     this.houseDoor = place.door;
     sc.add(dad.root, mom.root, eric.root, joy.root);
+    // (5.2.0) Pasean con ella: no se esconden al cruzarse entre la cámara y ella (main.ts, hideOccluders)
+    eric.root.userData.companion = joy.root.userData.companion = this.gas.root.userData.companion = true;
     this.others = [{ p: dad, mode: 'idle' }, { p: mom, mode: 'idle' }, { p: eric, mode: 'idle' }];
     for (const p of [dad, mom]) this.colliders.push({ minX: p.root.position.x - 0.3, maxX: p.root.position.x + 0.3, minZ: p.root.position.z - 0.3, maxZ: p.root.position.z + 0.3 });
     // Eric va con Gas cuando salen
@@ -1607,6 +1609,7 @@ export class LevelEclipse implements Level {
   /** Ya es total: ahora sí se pueden quitar las gafas para ver la corona (y solo ahora). */
   private startTotality() {
     this.totalT = 0;
+    this.progress = 1;
     this.bareTotal = false;
     this.offNagT = 0;
     comicWord('¡TOTAL!', 'fanfare');
@@ -2015,8 +2018,9 @@ export class LevelEclipse implements Level {
       if (this.glasses) {
         this.bareT = 0;
         this.progress = Math.min(1, this.progress + dt / 14);
-        if (Math.floor(this.progress * 20) !== Math.floor((this.progress - dt / 14) * 20)) this.updateHud();
-        if (this.progress >= 1 && this.totalT < 0) this.startTotality();
+        if (Math.floor(this.progress * 100) !== Math.floor((this.progress - dt / 14) * 100)) this.updateHud();
+        // (5.2.0) Del 98 % al 100 % ya es total: ahí se pueden (y se deben) quitar las gafas
+        if (this.progress >= 0.98 && this.totalT < 0) this.startTotality();
       } else {
         this.bareT += dt;
         if (this.bareT > 2) {

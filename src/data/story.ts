@@ -1170,15 +1170,14 @@ export const SIDE = {
     end: [{ who: 'Gas', text: 'Seca. Lo dudaba. Brutal.' }] as Line[],
   },
   pee: {
-    first: [{ who: 'Narrador', text: 'Por fin le toca a Gas. Tres cervezas después, con prisa y con una mosca pintada dentro del váter, mirándole.' }] as Line[],
+    first: [{ who: 'Narrador', text: 'Por fin le toca a Gas. Tres cervezas después, y con prisa. Que no caiga ni una gota fuera.' }] as Line[],
     again: [{ who: 'Narrador', text: 'Otra vez a la cola del váter. Y otra cerveza más que la última.' }] as Line[],
-    title: '🎯 Apunta a la mosca',
+    title: '🎯 Que caiga dentro',
     hint: 'Arrastra el dedo para apuntar dentro del váter. Al final pierde fuerza: apunta más al fondo',
     tank: 'Vejiga',
     great: '🎯 Ni una gota fuera. Así da gusto',
     ok: '🎯 Casi todo dentro. Nadie tiene que saberlo',
     bad: '🎯 Uy. Mejor salir rápido de aquí',
-    fly: ' · 🪰 ¡En toda la mosca!',
   },
   glasses: {
     intro: [
@@ -1229,7 +1228,7 @@ export const FAIL = {
   film: { title: 'Movidísimo', text: (p: number) => `Fito solo ha salido en plano el ${p} % del vídeo. Hace falta el 60 %: otra vez, con pulso.` },
   pee: { title: 'Fuera de la taza', text: (p: number) => `Solo el ${p} % ha caído dentro. Hace falta el 93 %: otra vez, apuntando bien.` },
   pack: { title: 'Mochila llena de nada', text: 'Tres cosas que no estaban en la lista de Gas. En la moto no cabe nada más: otra vez.' },
-  windSecs: 3,
+  windSecs: 4.5,
   lean: { title: '¡Patapam!', text: 'En las curvas, inclínate con Gas hacia el mismo lado. Si no, la moto se cae: otra vez desde el principio de este tramo.' },
   waveCar: { title: 'Eso era un coche', text: 'El saludo motero ✌️ es solo para las motos. A los coches, nada: otra vez desde este tramo.' },
   waveMissed: { title: 'Sin saludo', text: 'Una moto te ha saludado y no has contestado. Cuando venga una de frente, ✌️: otra vez desde este tramo.' },

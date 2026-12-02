@@ -25,7 +25,7 @@ export const PUZZLES: PuzzleInfo[] = [
   { id: 'parejas', kind: 'parejas', after: 5, day: [2026, 11, 14], icon: '🃏', title: 'Parejas', sub: 'Nuestras fotos, de dos en dos' },
   { id: 'completa', kind: 'completa', after: 6, day: [2026, 11, 17], icon: '🧩', title: 'Completa la frase', sub: 'Nos las dijimos tal cual' },
   { id: 'ahorcado', kind: 'ahorcado', after: 7, day: [2026, 11, 20], icon: '🪢', title: 'El ahorcado', sub: 'Frases que solo entendemos nosotros' },
-  { id: 'emojis', kind: 'emojis', after: 8, day: [2026, 11, 23], icon: '😍', title: 'En emojis', sub: 'Momentos de nuestro chat: ¿cuál es?' },
+  { id: 'emojis', kind: 'emojis', after: 8, day: [2026, 11, 23], icon: '😍', title: 'En emojis', sub: 'Nuestros momentos y frases: ¿cuál es?' },
   // (4.4.5) Lo que nos gusta hacer juntos: tres bolitas, una detrás de otra, en el camino hasta «Continuará…» (se
   // abren al terminar el capítulo 9, y cada una con la anterior hecha). Al acabar la última (el surf), los créditos.
   { id: 'voley', kind: 'voley', after: 9, day: [2026, 11, 26], icon: '🏖️', title: 'Vóley playa', sub: 'Lo que nos gusta · 1 de 4' },
@@ -65,39 +65,40 @@ export const TIMELINE: { emoji: string; text: string; when: string }[] = [
   { emoji: '☀️', text: 'Gas va a pedir info a los rayos UVA', when: '8 ene 2026' },
   { emoji: '💌', text: '«Tú, Azul, eres para mí… una persona fantástica»', when: '15 ene 2026' },
   { emoji: '📞', text: 'El juego de las llamadas para el cumple de Carme', when: '11 abr 2026' },
-  { emoji: '🏡', text: '«Sí que me haría ilu vivir contigo»', when: '31 may 2026' },
-  { emoji: '🔑', text: 'Gas va a ver el piso', when: '13 oct 2026' },
 ];
 
-/** Completa la frase: literal del chat, con un hueco y tres opciones (la buena, primero; se barajan). */
+/** Completa la frase: literal del chat, con un hueco y tres opciones (la buena, primero; se barajan). (5.2.0) Casi
+ *  todas de Gas: de Azul, solo tres. */
 export const FILL: { before: string; after: string; options: [string, string, string]; who: string }[] = [
   { before: 'Necesito agua, cafe, y', after: '', options: ['abrazos', 'dormir', 'vacaciones'], who: 'Azul, 23 de abril' },
-  { before: 'Si cierro los ojos te vuelvo a ver', after: '', options: ['aqui', 'mañana', 'en sueños'], who: 'Azul, 15 de febrero' },
-  { before: 'Contigo solo es', after: '', options: ['emocion', 'calma', 'risa'], who: 'Azul, 25 de mayo' },
-  { before: 'Cada momento que salimos juntos en vdd son los que mas me', after: '', options: ['llegan', 'cansan', 'cuestan'], who: 'Azul, 6 de mayo' },
-  { before: 'Si algo hay de mi ahi esta en las babas de', after: '', options: ['Joy', 'Eric', 'Carme'], who: 'Gas, 8 de junio' },
-  { before: 'Se me hizo corto, un poco como cualquier finde contigo al final, nunca es', after: '', options: ['bastante', 'igual', 'tarde'], who: 'Azul, 8 de junio' },
   { before: 'Creo que me traje de vuelta un poco de', after: 'contigo', options: ['nostalgia', 'arena', 'sol'], who: 'Azul, 4 de mayo' },
   { before: 'Me encantas, ojala te quedes en mi vida', after: '', options: ['siempreeee', 'un rato', 'este verano'], who: 'Azul, 11 de abril' },
+  { before: 'Si algo hay de mi ahi esta en las babas de', after: '', options: ['Joy', 'Eric', 'Carme'], who: 'Gas, 8 de junio' },
+  { before: 'No se merecen !!! A ti por querer', after: '😘', options: ['verme', 'llamarme', 'esperarme'], who: 'Gas, 26 de agosto' },
+  { before: 'Te lo juro el que mas! Pero ayer me conociste', after: 'no se vale', options: ['borracho', 'dormido', 'cansado'], who: 'Gas, 26 de agosto' },
+  { before: 'Ha ido super no se puede estar', after: '!!!!', options: ['triste', 'cansado', 'enfadado'], who: 'Gas, 16 de marzo' },
+  { before: 'Moto devuelta!!! Inexplicable la sensación de volver a coger mi', after: '', options: ['moto', 'cama', 'bici'], who: 'Gas, 4 de mayo' },
+  { before: 'Muy dificil si….', after: '', options: ['Deslumbras', 'Enamoras', 'Brillas'], who: 'Gas, 25 de junio' },
+  { before: 'Este perro seria increiblemente bueno en', after: '', options: ['agility', 'frisbee', 'natación'], who: 'Gas, 6 de octubre' },
 ];
 
-/** El ahorcado: frases nuestras (tal cual, sin tildes) y una pista. */
+/** El ahorcado: expresiones nuestras (tal cual, sin tildes) y una pista. (5.2.0) Las que más nos identifican. */
 export const HANGMAN: { phrase: string; hint: string }[] = [
-  { phrase: 'MAS QUE AYER Y MENOS QUE MAÑANA', hint: 'Cuánto me echabas de menos (9 de mayo)' },
-  { phrase: 'PARTE DE TU MAGIA', hint: 'Lo que es que contigo haya pocas cosas típicas' },
-  { phrase: 'BESOS ABRAZOS Y ALGO MAS', hint: 'Cómo nos despedíamos en mayo' },
-  { phrase: 'OPTIMISTA INCURABLE', hint: 'Cómo te describiste en enero' },
-  { phrase: 'QUIERO JOY Y CASA', hint: 'Lo que echaba de menos Gas en abril' },
+  { phrase: 'TENGO CAMINITOS', hint: 'Gas, cuando le dices que por autopista se llega antes' },
+  { phrase: 'RESACA EMOCIONAL', hint: 'Lo que toca pasar después de un finde juntos' },
+  { phrase: 'EL PLAN ES LO QUE MOLA', hint: 'Da igual la ciudad: lo que importa es…' },
+  { phrase: 'MAS PEGAITOS CON EL AIRE EN LA CARA', hint: 'Por qué Gas quería ir en moto' },
+  { phrase: 'ME ENAMORO CADA DIA DE TI', hint: 'Lo que quería decir aquel «Depende» del festival' },
 ];
 
-/** En emojis: momentos de nuestro chat que no son capítulos. */
+/** En emojis: (5.2.0) momentos y frases que son muy nuestros, para reconocerlos al momento. */
 export const EMOJI_ROUNDS: { emojis: string; answer: string }[] = [
-  { emojis: '💅💙', answer: 'Tus uñas azules, por primera vez' },
-  { emojis: '👨‍🏫💯🙋‍♀️', answer: '«Te quiero de profe 100%»' },
-  { emojis: '🎬🌪️💔', answer: 'Cumbres borrascosas' },
-  { emojis: '🍫🍫🍫🤯', answer: 'Tu atracón de chocolates en las tiendas' },
-  { emojis: '💍👀✨', answer: 'La primera pedida que viste' },
-  { emojis: '🎂2️⃣7️⃣', answer: 'El cumple de Gas' },
-  { emojis: '⚽🔴⚫🔵', answer: 'El derby Milan-Inter' },
-  { emojis: '🏄‍♂️💨🌊', answer: 'Gas, de surf (y sin olas por el viento)' },
+  { emojis: '🫏🎉🍹', answer: 'Jaleo d’ases en Ferreries' },
+  { emojis: '🏊‍♀️🌌✨', answer: 'La piscinita de noche' },
+  { emojis: '🦪🥇🌊', answer: 'La mejor zamburiña del mundo' },
+  { emojis: '🎸🎟️🏝️', answer: 'Fito en Gran Canaria' },
+  { emojis: '🌧️🏍️➡️🚗', answer: '«Si da lluvia, coshe»' },
+  { emojis: '🍝🤫🌙', answer: 'La carbonara a escondidas en Sa Farola' },
+  { emojis: '🌑☀️🕶️', answer: 'El eclipse en Ciutadella' },
+  { emojis: '🐕🏆🥇', answer: 'Joy, a campeonatos de agility' },
 ];

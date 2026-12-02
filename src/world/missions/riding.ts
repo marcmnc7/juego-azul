@@ -11,10 +11,12 @@ import { disposeScene } from '../level';
 import { Show } from './show';
 
 // Lo que nos gusta · noviembre: salto de obstáculos (4.4.4). Azul a caballo en el picadero, con gradas y gente.
-// El galope se lleva con el joystick (arriba, más; abajo, menos) para llegar a cada obstáculo en su punto de batida:
-// saltar muy pronto o muy tarde derriba una barra; no saltar, el caballo se niega. Verticales, oxers (más fondo:
-// batir antes), una combinación doble y la ría (hace falta ir rápido). Tres faltas y eliminada. Gas mira desde la
-// valla. Retransmitido: rótulo, marcador, cámara lenta en los grandes saltos.
+// Con el joystick se le guía hacia cada obstáculo (él también lo busca) y se lleva el galope (arriba, más; abajo,
+// menos); se salta en su punto de batida, que marcan los tres puntos de abajo: saltar muy pronto o muy tarde derriba
+// una barra; no saltar, el caballo se niega. Verticales, oxers, dos combinaciones dobles y la ría. Tres faltas y
+// eliminada. Gas mira desde la valla. Retransmitido: rótulo, marcador, cámara lenta en los grandes saltos.
+// (Más fácil que al principio: vallas menos de lado y más bajas, el caballo ayuda a girar y se ajusta en la batida, y
+// el toque hecho en el aire vale al caer.)
 
 type Kind = 'vertical' | 'oxer' | 'ria';
 interface Fence {
@@ -38,6 +40,18 @@ const PLAN: [Kind, number][] = [
 const FAULTS = 3;
 const GRAV = 16;
 const START_Z = -10;
+/** De lado a lado: cada valla, a la izquierda, en medio o a la derecha (menos que antes, y las dos de cada
+ * combinación, en línea: a 8,5 m no daba tiempo a girar entre una y otra). */
+const FX = [0, -2.5, 2.5, -2, 2, 2, -2.5, 2.5, -2, -2, 2, 0];
+/** Punto de batida ideal (m antes de la valla) a galope normal, según el obstáculo. */
+const IDEAL: Record<Kind, number> = { vertical: 2.5, oxer: 2.2, ria: 2.2 };
+/** Ventanas de batida (m de más o de menos respecto al ideal): en su punto, y buena. */
+const PERFECT = 0.8;
+const GOOD = 1.8;
+/** Lo que cuenta para derribar: las patas (media longitud del caballo, m), no la cabeza y la cola. */
+const LEGS = 0.8;
+/** Se escapa si pasa la línea de la valla a más de esto de su centro (m). */
+const WIDE = 2.0;
 
 class RidingMission implements Mission {
   readonly scene = new THREE.Scene();
@@ -63,6 +77,8 @@ class RidingMission implements Mission {
   private over = false;
   private stopT = 0;
   private refuseT = 0;
+  /** Un toque hecho en el aire (s que le quedan): salta en cuanto toca el suelo. */
+  private queued = 0;
   private slow = 1;
   private cheerT = 0;
   private strideT = 0;
@@ -160,15 +176,15 @@ class RidingMission implements Mission {
     this.place(0);
     this.camAt.copy(this.camTarget());
     ctx.camera.position.copy(this.camAt);
-    this.show.intro('Salto de obstáculos', 'Azul · recorrido de 12', 'Lleva el galope con el joystick (arriba, más; abajo, menos) y bate en su punto: ni muy pronto ni muy tarde. Los oxers, un poco antes; la ría, rápido. Tres faltas y eliminada.', 4.2);
+    this.show.intro('Salto de obstáculos', 'Azul · recorrido de 12', 'Guía al caballo hacia cada valla con el joystick (él también la busca) y salta cuando se enciendan los tres puntos: ni muy pronto ni muy tarde. Arriba, más galope; abajo, menos. Tres faltas y eliminada.', 4.2);
     this.stopT = 4.3;
   }
 
   private buildFences() {
     let z = 18;
     PLAN.forEach(([kind, gap], i) => {
-      const h = kind === 'ria' ? 0.35 : 0.85 + Math.min(0.3, i * 0.03);
-      const depth = kind === 'oxer' ? 1.2 : kind === 'ria' ? 3.2 : 0;
+      const h = kind === 'ria' ? 0.35 : 0.8 + Math.min(0.2, i * 0.02);
+      const depth = kind === 'oxer' ? 1.2 : kind === 'ria' ? 2.2 : 0;
       const g = new THREE.Group();
       const color = COLORS[i % COLORS.length];
       const fm = new Merger();
@@ -201,7 +217,7 @@ class RidingMission implements Mission {
       rail.position.set(0, h, depth);
       rail.visible = kind !== 'ria';
       g.add(rail);
-      const fx = [0, -4.5, 4, -3, 4.5, 0, -4.5, 3.5, -4, 0, 4.5, -3][i % 12];
+      const fx = FX[i % FX.length];
       g.position.set(fx, 0, z);
       this.scene.add(g);
       this.fences.push({ z, x: fx, kind, depth, h, group: g, rail, state: 'up', fall: 0 });
@@ -220,6 +236,7 @@ class RidingMission implements Mission {
     this.started = false;
     this.over = false;
     this.refuseT = 0;
+    this.queued = 0;
     for (const f of this.fences) {
       f.state = 'up';
       f.fall = 0;
@@ -239,9 +256,10 @@ class RidingMission implements Mission {
     return this.fences.find((f) => f.state === 'up' && f.z + f.depth > this.z - 1.1);
   }
 
-  /** Punto de batida ideal: a qué distancia de la valla (más lejos en los oxers y la ría, y cuanto más rápido). */
+  /** Punto de batida ideal: a qué distancia de la valla (algo más cerca en los oxers, y más lejos cuanto más rápido).
+   * (antes el de los oxers y la ría quedaba tan lejos que el salto «en su punto» no llegaba a pasar el fondo) */
   private ideal(f: Fence) {
-    return 1.9 + f.depth * 0.45 + (this.v - 8) * 0.15;
+    return IDEAL[f.kind] + (this.v - 8.5) * 0.15;
   }
 
   private jump() {
@@ -251,19 +269,27 @@ class RidingMission implements Mission {
       audio.knock(0.5, 1400, 0.06);
       return;
     }
-    if (this.y > 0.02) return;
+    // (en el aire, el toque se guarda un momento y salta al tocar el suelo: en las combinaciones casi no hay suelo
+    // entre una valla y la otra, y si no, el toque se perdía y el caballo se negaba)
+    if (this.y > 0.02) {
+      const nf = this.next();
+      if (nf && nf.z - this.z < 12) this.queued = 0.35;
+      return;
+    }
+    this.queued = 0;
     const f = this.next();
     const d = f ? f.z - (this.z + 1.1) : 99;
-    // La calidad del salto según lo lejos que bate: en su punto, más alto y limpio
+    // La calidad del salto según lo lejos que bate: en su punto, cámara lenta; cerca de su punto, salta igual de bien
+    // (el caballo se ajusta: si bate algo pronto, se estira más); muy pronto o muy tarde, más bajo
     let lift = 6.0;
-    if (f && d < 6) {
+    if (f && d < 6.5) {
       const off = d - this.ideal(f);
-      if (Math.abs(off) < 0.45) {
-        lift = 7.3;
+      if (Math.abs(off) < GOOD) lift = 7.3 + Math.max(0, off) * 0.4;
+      else lift = off > 0 ? 6.6 : 6.0; // (pronto: no llega a pasar por encima; tarde: tropieza con la barra)
+      if (Math.abs(off) < PERFECT) {
         this.slow = 0.35;
         this.show.call('¡EN SU PUNTO!', true, 0.8);
-      } else if (Math.abs(off) < 1.0) lift = 6.6;
-      else lift = off > 0 ? 6.4 : 5.4; // (pronto: no llega a pasar por encima; tarde: tropieza con la barra)
+      }
     }
     this.vy = lift;
     audio.whoosh();
@@ -319,8 +345,15 @@ class RidingMission implements Mission {
     } else if (this.started && !this.over && this.stopT <= 0) {
       this.t += dt;
       this.v += (THREE.MathUtils.clamp(8.5 + ax.y * 2.6, 5.5, 11.5) - this.v) * Math.min(1, dt * 2.5);
-      // Guiarlo: el joystick a los lados lo lleva a izquierda o derecha (en el aire no se gira)
-      if (this.y < 0.05) this.yaw += (THREE.MathUtils.clamp(-ax.x * 0.55, -0.55, 0.55) - this.yaw) * Math.min(1, dt * 4);
+      // Guiarlo: el joystick a los lados lo lleva a izquierda o derecha. El caballo ayuda: va él solo hacia el centro
+      // de la siguiente valla, del todo con el joystick suelto y menos cuanto más se gira. En el aire no se gira: se
+      // endereza (antes seguía de lado todo el salto y, en las combinaciones, se escapaba de la segunda valla)
+      if (this.y < 0.05) {
+        const nf = this.next();
+        const aim = nf && nf.z - this.z < 30 ? THREE.MathUtils.clamp(Math.atan2(nf.x - this.x, Math.max(3, nf.z - this.z)), -0.55, 0.55) : 0;
+        const help = 1 - Math.min(1, Math.abs(ax.x));
+        this.yaw += (THREE.MathUtils.clamp(-ax.x * 0.55 + aim * help, -0.55, 0.55) - this.yaw) * Math.min(1, dt * 4);
+      } else this.yaw -= this.yaw * Math.min(1, dt * 3);
       this.z += this.v * Math.cos(this.yaw) * dt;
       this.x = THREE.MathUtils.clamp(this.x + this.v * Math.sin(this.yaw) * dt, -9.5, 9.5);
     }
@@ -331,8 +364,10 @@ class RidingMission implements Mission {
         this.vy = 0;
         audio.knock(0.3, 220, 0.06);
         this.fx.burst(new THREE.Vector3(this.x, 0.1, this.z + 0.8), 'dust', 8, 1, 0.4);
+        if (this.queued > 0) this.jump();
       }
     }
+    this.queued = Math.max(0, this.queued - dt);
     // El galope suena (cada tranco) y los puntos de los trancos que faltan hasta la siguiente valla
     const f = this.next();
     if (this.started && this.y === 0 && this.refuseT <= 0 && !this.over && this.stopT <= 0) {
@@ -342,7 +377,9 @@ class RidingMission implements Mission {
         audio.knock(0.18, 140, 0.05);
       }
     }
-    const strides = f ? Math.ceil((f.z - (this.z + 1.1) - this.ideal(f)) / 3.4) : 9;
+    // (el tercero se enciende un poco antes del punto de batida, lo que se tarda en reaccionar: con los tres, ¡salta!;
+    // antes se encendía un tranco entero antes y, saltando al verlo, el salto salía pronto)
+    const strides = f ? Math.ceil((f.z - (this.z + 1.1) - this.ideal(f) - this.v * 0.18) / 3.4) + 1 : 9;
     [...this.dots.children].forEach((d, i) => d.classList.toggle('on', strides >= 0 && strides <= 3 && i < 3 - strides + 1 && i <= 2));
     this.dots.classList.toggle('show', !!f && strides <= 3 && strides >= 0 && this.started && !this.over);
     this.place(dt);
@@ -359,7 +396,7 @@ class RidingMission implements Mission {
       }
       const front = this.z + 1.1, back = this.z - 1.1;
       // Se escapa: pasa la línea de la valla por el lado (sin ir hacia ella)
-      if (front > fe.z && front < fe.z + 0.5 && Math.abs(this.x - fe.x) > 1.7 && this.refuseT <= 0 && !this.over) {
+      if (front > fe.z && front < fe.z + 0.5 && Math.abs(this.x - fe.x) > WIDE && this.refuseT <= 0 && !this.over) {
         fe.state = 'down';
         fe.rail.visible = fe.kind !== 'ria';
         this.fault(fe, '¡SE ESCAPA!');
@@ -383,7 +420,7 @@ class RidingMission implements Mission {
         }
         continue;
       }
-      if (front > fe.z && back < fe.z + fe.depth && this.y < fe.h - 0.32) {
+      if (this.z + LEGS > fe.z && this.z - LEGS < fe.z + fe.depth && this.y < fe.h - 0.32) {
         fe.state = 'down';
         this.fault(fe, '¡DERRIBO!');
       } else if (back > fe.z + fe.depth) {

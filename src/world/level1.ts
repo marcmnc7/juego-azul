@@ -374,6 +374,8 @@ export class Level1 implements Level {
 
     // En Sant Joan, Gas lleva la camiseta azul de Azul
     this.marc = makePerson(V.horses ? { ...MARC_LOOK, shirt: 0x5aa9e6 } : castLook({ ...MARC_LOOK, shirt: 0x1d4f9c, stripes: [0x0a3d8f, 0xa50044], shorts: true }, 'gas_ferreries')); // aquel día, con la del Barça
+    // (5.2.0, cap. 9) Pasea con ella: no se esconde al cruzarse entre la cámara y ella
+    if (V.findFirst) this.marc.root.userData.companion = true;
     this.gasMovesLeft = this.T.gasMoves?.length ?? 0;
     // En el bar: Carme (rubia, pelo corto) bailando; Marc, un poco más allá, bailando fatal
     this.carme = makePerson(castLook({ skin: 0xf3d2b6, hair: 0xf3dc8f, hairStyle: 'short', eyes: 0x3a6ea8, ...MONO }, 'carme'));
@@ -1297,6 +1299,8 @@ export class Level1 implements Level {
     }
     if (this.together && !this.marcTo && (this.stage === 'talkTofol' || this.stage === 'collect' || this.stage === 'returnTofol' || this.stage === 'toFont')) {
       // Gas va a su lado (a la izquierda y un poco por detrás), no en fila: detrás de ella la tapaba en cámara
+      if (this.V.findFirst) this.followSmooth(dt, pp);
+      else {
       const mp = this.marc.root.position;
       const ry = this.player.root.rotation.y;
       const tx = pp.x + Math.cos(ry) * 0.85 - Math.sin(ry) * 0.35, tz = pp.z - Math.sin(ry) * 0.85 - Math.cos(ry) * 0.35;
@@ -1312,6 +1316,7 @@ export class Level1 implements Level {
       const r = this.marc.root.rotation;
       r.y += Math.atan2(Math.sin(want - r.y), Math.cos(want - r.y)) * Math.min(1, dt * 8);
       animatePerson(this.marc, dt, moving ? 'walk' : 'idle', moving ? 0.9 : 0);
+      }
       if (this.marcBox) Object.assign(this.marcBox, { minX: -999, maxX: -998, minZ: -999, maxZ: -998 });
     }
     if (this.stage === 'kissing') this.updateKiss(dt);
@@ -1537,7 +1542,10 @@ export class Level1 implements Level {
         const stars = 1 + (this.hits <= 2 ? 1 : 0) + (this.perfects >= 2 ? 1 : 0);
         // Esa misma tarde, a las 19:46, le escribe ella
         const insta = this.V.meetScene?.insta;
-        const chats = (f: () => void) => phoneChat(this.V.endChats ?? [CHATS.ferreriesTarde], () => (this.V.afterEnd ? this.V.afterEnd(f) : f()));
+        // (5.2.0: sin chats al final si la variante no lleva ninguno, como el cap. 9)
+        const endChats = this.V.endChats ?? [CHATS.ferreriesTarde];
+        const after = (f: () => void) => (this.V.afterEnd ? this.V.afterEnd(f) : f());
+        const chats = (f: () => void) => (endChats.length ? phoneChat(endChats, () => after(f)) : after(f));
         const finish = (f: () => void) => (insta ? dialogue(insta, () => chats(f)) : chats(f));
         finish(() =>
           this.onComplete({
@@ -1757,6 +1765,43 @@ export class Level1 implements Level {
   }
 
   /** Capítulo 9: Gas, de pie junto a Sa Font, con su bocata (de vez en cuando, un mordisco); si ella se acerca, la mira. */
+  /**
+   * (5.2.0, solo cap. 9) Gas paseando a su lado, fluido: el sitio a su izquierda sigue la dirección de ella suavizada
+   * (antes saltaba de un lado a otro a cada toque del joystick y él corría a trompicones), y anda a la velocidad que
+   * le hace falta (más rápido cuanto más lejos, sin pasarse ni parar en seco), con el paso y el giro suaves.
+   */
+  private followSmooth(dt: number, pp: THREE.Vector3) {
+    const mp = this.marc.root.position;
+    const ry = this.player.root.rotation.y;
+    if (!this.gasFollowOn) {
+      this.gasFollowOn = true;
+      this.gasFace = ry;
+      this.gasVel.set(0, 0, 0);
+    }
+    this.gasFace += Math.atan2(Math.sin(ry - this.gasFace), Math.cos(ry - this.gasFace)) * Math.min(1, dt * 2.2);
+    const f = this.gasFace;
+    const tx = pp.x + Math.cos(f) * 0.85 - Math.sin(f) * 0.35, tz = pp.z - Math.sin(f) * 0.85 - Math.cos(f) * 0.35;
+    const dx = tx - mp.x, dz = tz - mp.z, d = Math.hypot(dx, dz);
+    // La velocidad que quiere (proporcional a lo que le falta, hasta correr si se queda muy atrás) y la que lleva,
+    // que se acerca a esa poco a poco: arranca y frena como una persona
+    const want = d < 0.08 ? 0 : Math.min(d > 3 ? 7.5 : 5.2, d * 3.2);
+    const wx = d > 1e-4 ? (dx / d) * want : 0, wz = d > 1e-4 ? (dz / d) * want : 0;
+    const k = Math.min(1, dt * 7);
+    this.gasVel.x += (wx - this.gasVel.x) * k;
+    this.gasVel.z += (wz - this.gasVel.z) * k;
+    const sp = Math.hypot(this.gasVel.x, this.gasVel.z);
+    mp.x += this.gasVel.x * dt;
+    mp.z += this.gasVel.z * dt;
+    // Mira hacia donde anda; parado (o casi), hacia donde mira ella
+    const face = sp > 0.5 ? Math.atan2(this.gasVel.x, this.gasVel.z) : ry;
+    const r = this.marc.root.rotation;
+    r.y += Math.atan2(Math.sin(face - r.y), Math.cos(face - r.y)) * Math.min(1, dt * 6);
+    animatePerson(this.marc, dt, sp > 0.35 ? 'walk' : 'idle', sp > 0.35 ? Math.min(1, sp / 4) : 0);
+  }
+  private gasFollowOn = false;
+  private gasFace = 0;
+  private gasVel = new THREE.Vector3();
+
   private gasEats(dt: number, pp: THREE.Vector3) {
     const mp = this.marc.root.position;
     animatePerson(this.marc, dt, 'idle');

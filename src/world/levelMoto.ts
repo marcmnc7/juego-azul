@@ -72,7 +72,7 @@ const TUNNEL_AT = 0.4;
 const TUNNEL_LEN = 30;
 /** Dónde sopla la tramontana. */
 const WIND_AT = 0.58;
-const WIND_SECS = 11;
+const WIND_SECS = 9; // (5.2.0: antes 11)
 // Lo que viene de frente por el otro carril (dónde os cruzáis): a las motos se las saluda, a los coches no.
 // (nada después de 0,78: lo de más allá saldría de detrás de la valla)
 const ONCOMING: [number, 'moto' | 'car'][] = [[0.16, 'moto'], [0.22, 'car'], [0.36, 'moto'], [0.41, 'car'], [0.44, 'moto'], [0.63, 'car'], [0.7, 'moto'], [0.76, 'moto']];
@@ -1217,7 +1217,7 @@ export class LevelMoto implements Level {
       audio.warn();
       vibrate([60, 40, 60]);
       this.windSide = Math.random() < 0.5 ? -1 : 1;
-      this.windT = 2.6;
+      this.windT = 3.6;
       if (!this.windEl) {
         this.windEl = document.createElement('div');
         this.windEl.className = 'wind-arrow';
@@ -1226,26 +1226,32 @@ export class LevelMoto implements Level {
       this.updateHud();
     } else if (!inside && this.windOn) {
       this.windOn = false;
+      // (5.2.0) Al acabar el viento, un rato para enderezarse sin que cuente como inclinarse en recta (antes, si
+      // seguías echada contra el viento, la moto se caía nada más salir)
+      this.windGrace = 2.2;
+      this.badLean = 0;
       this.say('Margaux', MOTO.windOff);
       this.windEl?.remove();
       this.windEl = null;
       this.updateHud();
     }
-    const against = ax * this.windSide < -0.3;
+    const against = ax * this.windSide < -0.2;
     if (inside) {
       this.windT -= dt;
       if (this.windT <= 0) {
-        this.windT = 2.2 + Math.random() * 1.2;
+        // (5.2.0: rachas más largas, de 3 a 4 s; antes 2,2–3,4)
+        this.windT = 3 + Math.random();
         this.windSide *= -1;
         audio.whoosh();
       }
       if (this.windEl) {
         // De dónde sopla (la cara) y hacia dónde empuja (la flecha)
         this.windEl.textContent = this.windSide > 0 ? '🌬️ ➡️' : '⬅️ 🌬️';
-        this.windEl.style.opacity = this.windT < 0.5 ? '0.45' : '1';
+        // (y antes de cambiar, parpadea casi un segundo: avisa de que viene la racha del otro lado)
+        this.windEl.style.opacity = this.windT < 0.9 ? (Math.floor(this.windT * 8) % 2 ? '0.35' : '1') : '1';
       }
       this.total += dt;
-      this.badWind = against ? Math.max(0, this.badWind - dt * 2) : this.badWind + dt;
+      this.badWind = against ? Math.max(0, this.badWind - dt * 3) : this.badWind + dt;
       if (this.badWind > FAIL.windSecs && !this.failing) {
         this.failing = true;
         audio.hit();
@@ -1470,7 +1476,8 @@ export class LevelMoto implements Level {
     const want = moving ? THREE.MathUtils.clamp(-Math.atan((this.speed * this.yawRate) / 9.8), -0.6, 0.6) : 0;
     this.lean += (want * (1 - this.footK) - 0.08 * this.footK - this.lean) * Math.min(1, dt * 4);
     this.azulLean += (ax * 0.45 - this.azulLean) * Math.min(1, dt * 6);
-    if (riding && this.fallT <= 0 && moving && !this.windOn) {
+    if (this.windGrace > 0) this.windGrace -= dt;
+    if (riding && this.fallT <= 0 && moving && !this.windOn && this.windGrace <= 0) {
       // En curva fuerte: acompañar hacia el mismo lado; en curva suave: no ir en contra; en recta: ir derechita.
       // Inclinarse al lado equivocado, o cuando no toca, tumba la moto (y se repite el tramo)
       const strong = Math.abs(want) > 0.12;
@@ -1956,6 +1963,8 @@ export class LevelMoto implements Level {
 
   private stones: RoseShoot | null = null;
   private windK = 0;
+  /** (5.2.0) Tiempo, después de la tramontana, sin contar la inclinación. */
+  private windGrace = 0;
   private windOff = 0;
   private windOn = false;
   private windSide = 1;

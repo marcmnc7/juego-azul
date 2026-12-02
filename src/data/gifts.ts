@@ -1,5 +1,6 @@
 // Regalos reales que se desbloquean en el juego.
 import vuelosTenerife from '../assets/regalos/vuelos-tenerife.jpg';
+import mascarillas from '../assets/regalos/mascarillas.jpg';
 
 // Marc: cambia aquí el texto de cada regalo. Nada más hace falta tocar.
 export interface Gift {
@@ -35,9 +36,10 @@ export const GIFTS: Gift[] = [
     id: 'mascarillas-niacinamida',
     level: 3,
     icon: '🧖\u200d♀️',
-    title: '4 mascarillas faciales con… ¡niacinamida!',
+    title: '4 mascarillas faciales… ¡efecto glass skin!',
     description: 'Para repetir el plan: mascarilla, sofá y nada más que hacer.',
     howToRedeem: 'Enséñale este vale a Gas y elegid la noche.',
+    photo: { src: mascarillas, caption: 'Ya están en casa, esperándote 🧖\u200d♀️' },
   },
   {
     id: 'carbonara-marc',
@@ -59,9 +61,9 @@ export const GIFTS: Gift[] = [
     id: 'direkte',
     level: 6,
     icon: '🍽️',
-    title: 'Un menú degustación todo pagado en el restaurante… ¡Direkte.cat!',
+    title: 'El Menú Direkte (78 €) todo pagado en el restaurante… ¡Direkte.cat!',
     description: 'Una cena de las buenas, sin mirar la cuenta.',
-    howToRedeem: 'Te daré el vale impreso. Elegimos el día juntos.',
+    howToRedeem: 'El vale aún no está hecho: ya decidiremos el día juntos.',
   },
   {
     id: 'peluqueria',

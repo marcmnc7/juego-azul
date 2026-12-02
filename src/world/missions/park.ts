@@ -26,9 +26,13 @@ const COURSE: [Kind, number][] = [
   ['valla', 1.3], ['mesa', 0], ['tunel', -1.2], ['rueda', 1.2], ['valla', 0], ['doble', 0], ['valla', -1.3],
 ];
 /** Lo largo que es cada obstáculo (m), para repartirlos por la pista. */
-const LEN: Record<Kind, number> = { valla: 0.2, doble: 1.1, rueda: 0.2, tunel: 2.4, slalom: 6, pasarela: 6, mesa: 1.2 };
+// (la doble, con las barras a 0,6 m como una doble de verdad: a 1,1 m el salto de Joy no llegaba a cubrir las dos
+// más que pulsando en una franja de 0,18 s, y yendo despacio, de 0,05 s)
+const LEN: Record<Kind, number> = { valla: 0.2, doble: 0.6, rueda: 0.2, tunel: 2.4, slalom: 6, pasarela: 6, mesa: 1.2 };
 const START_X = 4;
 const RUN_V = 4.6;
+/** Lo rápido que va Joy entre los palos del slalom (m/s). */
+const SLALOM_V = 2.2;
 /** Faltas que se pueden hacer (con una más, eliminada: otra vez el recorrido). */
 const FAULTS = 3;
 /** Los trucos, en el césped de al lado de la pista (antes estaban encima de la arena roja). */
@@ -41,6 +45,10 @@ interface Obstacle {
   done: boolean;
   /** Para los que se hacen por tramos (slalom, pasarela, mesa): cómo va. */
   prog: number;
+  /** En el slalom: lo más que se ha ido Joy hacia el lado que toca del palo que está pasando… */
+  side?: number;
+  /** …y por qué lado ha pasado el primero (1, derecha; -1, izquierda). */
+  dir?: number;
   bar?: THREE.Object3D;
 }
 
@@ -417,6 +425,7 @@ class ParkMission implements Mission {
     for (const o of this.obs) {
       o.done = false;
       o.prog = 0;
+      o.side = o.dir = undefined;
       if (o.bar) o.bar.rotation.x = 0;
     }
     this.joy.root.position.set(START_X, 0, 0);
@@ -470,8 +479,11 @@ class ParkMission implements Mission {
       animatePerson(this.me, dt, 'idle');
       return;
     }
-    // Velocidad: arriba, más rápido; abajo, más despacio
-    this.speedV += (THREE.MathUtils.clamp(RUN_V + ax.y * 1.6, 3.0, 6.4) - this.speedV) * Math.min(1, dt * 3);
+    // Velocidad: arriba, más rápido; abajo, más despacio. Entre los palos del slalom va más despacio ella sola (como
+    // los perros de verdad): a toda velocidad había que cambiar de lado cada cuarto de segundo y no daba tiempo
+    const weave = this.obs.some((o) => o.kind === 'slalom' && !o.done && r.position.x > o.x - 3 && r.position.x < o.x + LEN.slalom);
+    const want = THREE.MathUtils.clamp(RUN_V + ax.y * 1.6, 3.0, 6.4);
+    this.speedV += ((weave ? Math.min(want, SLALOM_V) : want) - this.speedV) * Math.min(1, dt * 3);
     const onTable = this.obs.find((o) => o.kind === 'mesa' && !o.done && r.position.x > o.x + 0.2 && r.position.x < o.x + 1.1);
     if (pressed && this.jumpT < 0 && !onTable) {
       this.jumpT = 0;
@@ -522,7 +534,7 @@ class ParkMission implements Mission {
           }
           break;
         case 'doble':
-          // Dos barras seguidas: hay que ir por el aire en las dos (saltar algo antes)
+          // Dos barras seguidas: hay que ir por el aire en las dos
           if (r.position.x >= o.x && o.prog === 0) {
             if (!lined(0.6) || !air) return void this.judge(o, false, !lined(0.6) ? '¡SE LO SALTA!' : '¡DERRIBO!');
             o.prog = 1;
@@ -543,15 +555,30 @@ class ParkMission implements Mission {
           if (o.prog === 1 && r.position.x >= o.x + LEN.tunel) this.judge(o, true, '¡TÚNEL!');
           break;
         case 'slalom': {
-          // Seis palos: entre ellos, en zigzag (el primero por la derecha, el siguiente por la izquierda…)
+          // Seis palos: entre ellos, en zigzag (el primero por un lado, el siguiente por el otro…). Cada palo, por su
+          // lado: vale con que Joy esté de ese lado en algún momento mientras lo pasa (de medio palo antes a medio palo
+          // después). Antes se miraba en un punto, a media distancia entre dos palos: justo donde cruza al otro lado si
+          // hace bien el zigzag, y no había forma de pasarlo. (Y el primero tenía que ser por la derecha, sin que nada
+          // lo dijera: ahora vale empezar por cualquier lado)
           if (r.position.x < o.x - 0.3) break;
           if (!lined(1.2) && o.prog === 0) return void this.judge(o, false, '¡SE LO SALTA!');
-          const k = Math.floor((r.position.x - o.x + 0.55) / 1.1);
-          if (k >= 1 && k <= 6 && k > o.prog) {
-            const side = (r.position.z - o.z) * (k % 2 ? 1 : -1);
-            if (side < 0.12) return void this.judge(o, false, '¡FALLA EL SLALOM!');
-            o.prog = k;
-            audio.knock(0.2, 1100 + k * 80, 0.03);
+          const k = o.prog;
+          if (k < 6) {
+            const px = o.x + k * 1.1;
+            if (r.position.x > px - 0.55) {
+              const dz = r.position.z - o.z;
+              const s = k === 0 ? Math.abs(dz) : dz * (o.dir ?? 1) * (k % 2 ? -1 : 1);
+              if (s > (o.side ?? -9)) {
+                o.side = s;
+                if (k === 0) o.dir = dz < 0 ? -1 : 1;
+              }
+            }
+            if (r.position.x >= px + 0.55) {
+              if ((o.side ?? -9) < 0.12) return void this.judge(o, false, '¡FALLA EL SLALOM!');
+              o.prog = k + 1;
+              o.side = -9;
+              audio.knock(0.2, 1180 + k * 80, 0.03);
+            }
           }
           if (o.prog >= 6) this.judge(o, true, '¡SLALOM!');
           break;

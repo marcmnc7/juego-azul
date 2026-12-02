@@ -6,8 +6,8 @@ import { Level1, FERRERIES_VARIANT, type JaleoVariant } from './level1';
 import type { LevelDone } from './level';
 
 // Capítulo 9 · Un año después (25 de agosto de 2026). El mismo jaleo de Ferreries que el capítulo 1,
-// pero ahora Gas está en el pueblo y va mandando ubicaciones. Antes, el chat real de esa misma tarde;
-// al final, «Tenemos fecha nosotros?».
+// pero ahora Gas está en el pueblo y va mandando ubicaciones. Antes, el chat real de esa misma tarde (sin chat al
+// final desde 5.2.0).
 //
 // La búsqueda va con el chat real de esa tarde («bocata», de las 15:54 a las 16:51), por trozos: el «Dmd estass»
 // y sus dos ubicaciones al empezar; al llegar a la primera ya no está, y llega lo de «Tengo bocata / Y patatas»
@@ -33,7 +33,8 @@ const VARIANT: JaleoVariant = {
     found: [part(CHATS.bocata, 11)],
     lines: ANIVERSARIO_GAS,
   },
-  endChats: [CHATS.fecha],
+  // (5.2.0) Sin el «Tenemos fecha nosotros?» del final: lo pidió Marc
+  endChats: [],
   meetScene: undefined,
   // (21 nov) El vóley, Joy y la hípica ya no van aquí: se juegan después del regalo, como final del año (ui/finale.ts)
 };

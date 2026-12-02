@@ -2178,6 +2178,9 @@ const TICKS = '<svg class="ticks" viewBox="0 0 16 11" aria-hidden="true"><path d
  * Antes de cada mensaje de la otra persona sale «escribiendo…» (arriba y con los tres puntos). Tocar la pantalla no
  * adelanta nada (se saltaban mensajes sin querer): solo al final aparece el botón «Toca para seguir», que cierra.
  */
+/** (5.2.0) Si el chat se puede saltar: en un capítulo ya completado (al volver a jugarlo) o en modo prueba. */
+export const chatSkip = { on: false };
+
 export function phoneChat(input: ChatFrag | ChatFrag[], onDone: () => void) {
   const asked = new Set<number>();
   const frags = Array.isArray(input) ? input : [input];
@@ -2333,6 +2336,22 @@ export function phoneChat(input: ChatFrag | ChatFrag[], onDone: () => void) {
     o.remove();
     onDone();
   };
+  // (5.2.0) Saltar el chat entero, solo si ya se ha jugado el capítulo (o en modo prueba)
+  if (chatSkip.on || isTestMode()) {
+    const skip = el('button', 'phone-skip', 'Saltar ⏭');
+    skip.onpointerdown = (e) => {
+      e.stopPropagation();
+      e.preventDefault();
+      if (closed) return;
+      closed = true;
+      clearTimeout(timer);
+      setTyping(false);
+      phoneSkipAll = null;
+      o.remove();
+      onDone();
+    };
+    o.append(skip);
+  }
   timer = window.setTimeout(step, 600);
 }
 

@@ -173,24 +173,21 @@ export function princesaGame(onWin: (rounds: number) => void, stage?: LoveLetter
     const discards: { me: number[]; gas: number[] } = { me: [], gas: [] };
     let over = false;
 
-    // (21 nov) Marcador claro arriba: tú y Gas con vuestros corazones y la ronda en medio; debajo, lo de Gas y el mazo
-    const top = el('div', 'll-top');
-    const score = () => `<div class="ll-sc me"><b>Tú</b><i>${hearts(myTokens)}</i></div><div class="ll-round">${T.title}<small>Ronda ${rounds}</small></div><div class="ll-sc gas"><b>Gas</b><i>${hearts(gasTokens)}</i></div>`;
-    const title = el('div', 'll-title ll-board', score());
-    // (4.3: más simple: arriba solo el marcador; abajo, lo que pasa, de quién es el turno y tus cartas. Las de Gas y
-    // el mazo ya no se enseñan)
-    const gasInfo = el('div', 'll-gas');
-    top.append(title);
+    // (5.2.0) Lo mínimo, sin paneles: arriba, una píldora con los corazones y la ronda; en el centro, la carta que se
+    // acaba de jugar en grande con lo que ha pasado (se queda el rato justo para leerlo); abajo, de quién es el
+    // turno y tu mano. Ni reglas ni mazo: ya os las sabéis.
+    const score = () => `<span class="ll-sc me"><b>Tú</b> ${hearts(myTokens)}</span><span class="ll-rd">Ronda ${rounds}</span><span class="ll-sc gas">${hearts(gasTokens)} <b>Gas</b></span>`;
+    const title = el('div', 'll-score', score());
     let gasStatus = '';
-    let pre = '';
+    /** La carta que se acaba de jugar (la enseña lo siguiente que se diga). */
+    let lastPlay: { who: 'me' | 'gas'; v: number } | null = null;
     const turnEl = el('div', 'll-turn');
-    // (las reglas, solo en la primera ronda; lo que pasa se lee y se va: no se queda tapando la escena)
-    const log = el('div', 'pr-log ll-log', rounds === 1 ? T.start : '');
+    const shown = el('div', 'll-show');
+    let hideT = 0;
     const bottom = el('div', 'll-bottom');
     const meRow = el('div', 'pr-row me');
-    // Abajo, juntos: lo que pasa, de quién es el turno y tu mano (sin explicar las cartas: ya os las sabéis)
-    bottom.append(log, turnEl, meRow);
-    o.append(top, bottom);
+    bottom.append(turnEl, meRow);
+    o.append(title, shown, bottom);
 
     const mini = (v: number | null) => {
       const i = el('img', 'll-mini');
@@ -208,17 +205,6 @@ export function princesaGame(onWin: (rounds: number) => void, stage?: LoveLetter
       return c;
     };
     const render = () => {
-      gasInfo.innerHTML = '';
-      gasInfo.append(el('b', '', `Gas${gasSafe ? ' 🌸' : ''}`));
-      for (let i = 0; i < gas.length; i++) gasInfo.append(mini(null));
-      if (discards.gas.length) {
-        const d = el('div', 'll-disc');
-        for (const v of discards.gas) d.append(mini(v));
-        gasInfo.append(d);
-      }
-      const up = el('div', 'll-up', `<span class="ll-deck">🂠 ${deck.length}</span><span>fuera</span>`);
-      for (const v of faceUp) up.append(mini(v));
-      gasInfo.append(up);
       meRow.innerHTML = '';
       const forced = me.includes(7) && (me.includes(5) || me.includes(6));
       me.forEach((v, i) => {
@@ -236,22 +222,31 @@ export function princesaGame(onWin: (rounds: number) => void, stage?: LoveLetter
         }
         meRow.append(c);
       });
-      if (discards.me.length) {
-        const d = el('div', 'll-disc mine');
-        for (const v of discards.me) d.append(mini(v));
-        meRow.append(d);
-      }
       if (meSafe) meRow.append(el('div', 'll-safe', '🌸'));
       turnEl.textContent = over ? '' : me.length === 2 ? '✨ Te toca: juega una carta' : gasStatus;
       turnEl.classList.toggle('mine', me.length === 2 && !over);
       stage?.hands(me.length, gas.length);
     };
-    // Lo último que ha pasado se queda escrito hasta la siguiente jugada («Gas tira…», «Tiras…»)
+    /** Lo que ha pasado: la carta jugada en grande y una línea; al acabar la ronda, se queda hasta seguir. */
     const say = (t: string) => {
-      // (sin repetir quién y qué carta, que ya lo dice «Gas tira…» / «Tiras…»)
-      if (pre) t = t.replace(/^(Gas|Tú): /, '').replace(/^(Guardia|Sacerdote|Barón|Doncella|Príncipe|Rey|Condesa|Princesa)[:.]\s*/, '');
-      log.textContent = pre + t;
-      pre = '';
+      const lp = lastPlay;
+      lastPlay = null;
+      // (sin repetir quién y qué carta, que ya lo dice el título)
+      if (lp) t = t.replace(/^(Gas|Tú): /, '').replace(/^(Guardia|Sacerdote|Barón|Doncella|Príncipe|Rey|Condesa|Princesa)[:.]\s*/, '');
+      clearTimeout(hideT);
+      shown.innerHTML = '';
+      shown.className = `ll-show ${lp ? lp.who : 'info'}${over ? ' end' : ''}`;
+      if (lp) {
+        const img = el('img', 'll-show-card');
+        img.src = cardUrl(lp.v);
+        img.alt = card(lp.v).name;
+        shown.append(img);
+      }
+      const head = lp ? (lp.who === 'gas' ? `Gas juega ${card(lp.v).name}` : `Juegas ${card(lp.v).name}`) : '';
+      shown.append(el('div', 'll-show-txt', (head ? `<b>${head}</b>` : '') + (t ? `<span>${t}</span>` : '')));
+      void shown.offsetWidth;
+      shown.classList.add('on');
+      if (!over) hideT = window.setTimeout(() => shown.classList.remove('on'), lp?.who === 'gas' ? 3000 : 2000);
       audio.talk();
     };
     const end = (iWin: boolean, why: string) => {
@@ -311,25 +306,26 @@ export function princesaGame(onWin: (rounds: number) => void, stage?: LoveLetter
       stage?.turn(next);
       if (next === 'me') {
         // Te toca: un momento para leer lo que ha hecho Gas, coges carta y juegas
-        gasStatus = '🂠 Te toca: coges carta…';
+        gasStatus = 'Te toca: coges carta…';
         render();
+        // (5.2.0: 2,2 s para leer lo que ha hecho Gas; antes 1,3)
         setTimeout(() => {
           if (over) return;
           meSafe = false;
           draw('me');
           render();
-        }, 1300);
+        }, 2200);
       } else {
         gasSafe = false;
-        gasStatus = '🂠 Gas coge carta…';
+        gasStatus = 'Gas coge carta…';
         draw('gas');
         render();
         setTimeout(() => {
           if (over) return;
           gasStatus = '🤔 Gas está pensando…';
           render();
-          setTimeout(gasTurn, 1400);
-        }, 1000);
+          setTimeout(gasTurn, 1700);
+        }, 1200);
       }
     };
     /** Lo que Gas sabe de tu carta: se la vio con el Sacerdote, o te la dio con el Rey. */
@@ -410,7 +406,7 @@ export function princesaGame(onWin: (rounds: number) => void, stage?: LoveLetter
       discards.me.push(v);
       stage?.play('me', v);
       turnEl.textContent = '';
-      pre = `Tiras ${card(v).icon} ${card(v).name}. `;
+      lastPlay = { who: 'me', v };
       if (v === 1 && !gasSafe) {
         render();
         // Elegir qué carta crees que tiene Gas
@@ -469,7 +465,7 @@ export function princesaGame(onWin: (rounds: number) => void, stage?: LoveLetter
       discards.gas.push(v);
       stage?.play('gas', v);
       gasStatus = '';
-      pre = `Gas tira ${card(v).icon} ${card(v).name}. `;
+      lastPlay = { who: 'gas', v };
       // Adivina con lo que aún no ha salido; si te vio la carta, va a por ella
       const seen = [...faceUp, ...discards.me, ...discards.gas, ...gas];
       const left: number[] = [];
@@ -488,7 +484,6 @@ export function princesaGame(onWin: (rounds: number) => void, stage?: LoveLetter
     stage?.turn('me');
     draw('me');
     render();
-    void gasInfo;
   };
   play();
 }

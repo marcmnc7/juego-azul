@@ -2442,7 +2442,7 @@ export class PeeAim {
     cancelAnimationFrame(this.raf);
     const q = this.total > 0 ? this.inside / this.total : 0;
     // (el resultado, en el propio panel y con su onomatopeya: los avisos sueltos no se ven en el tebeo)
-    const say = (q > 0.85 ? SIDE.pee.great : q > 0.6 ? SIDE.pee.ok : SIDE.pee.bad) + (this.onFly > 1.4 ? SIDE.pee.fly : '');
+    const say = q > 0.85 ? SIDE.pee.great : q > 0.6 ? SIDE.pee.ok : SIDE.pee.bad;
     const title = this.wrap.querySelector('.pee-title');
     if (title) title.textContent = say;
     comicWord(q > 0.85 ? '¡PERFECTO!' : q > 0.6 ? '¡UF!' : '¡UPS!', q > 0.85 ? 'perfect' : 'hit');
@@ -2561,31 +2561,6 @@ const CAB = { w: 1.12, d: 1.22, h: 2.2 };
  * elipse del agujero (u a lo ancho, w hacia el fondo): lo que cae dentro de ella cae dentro del váter.
  */
 const BOWL = { x: 0, z: 0.16, rim: 0.43, liquid: 0.25, ru: 0.15, rw: 0.19, outU: 0.23, outW: 0.28 };
-/** La mosca, pintada dentro de la taza, en la pendiente del fondo, justo encima del líquido. */
-const FLY = { u: 0, w: 0.085 };
-
-function flyTexture() {
-  return canvasTex((g, w, h) => {
-    g.clearRect(0, 0, w, h);
-    g.lineWidth = 3;
-    g.strokeStyle = '#141018';
-    g.fillStyle = '#bcd8ea';
-    for (const s of [-1, 1]) {
-      g.beginPath();
-      g.ellipse(w / 2 + s * 15, h / 2 - 8, 17, 9, s * 0.5, 0, Math.PI * 2);
-      g.fill();
-      g.stroke();
-    }
-    g.fillStyle = '#141018';
-    g.beginPath();
-    g.ellipse(w / 2, h / 2 + 4, 9, 15, 0, 0, Math.PI * 2);
-    g.fill();
-    g.beginPath();
-    g.arc(w / 2, h / 2 - 14, 6, 0, Math.PI * 2);
-    g.fill();
-  }, 64, 64);
-}
-
 /** La loza del váter (por fuera, o la misma vista desde dentro). */
 function toonBowl(side: THREE.Side) {
   return new THREE.MeshToonMaterial({ color: side === THREE.BackSide ? 0xd9e0e4 : 0xeef1f2, side });
@@ -2593,7 +2568,7 @@ function toonBowl(side: THREE.Side) {
 
 /**
  * El interior de una cabina portátil como las del estadio, de verdad, en 3D: paredes de plástico azul con sus
- * nervios, suelo de plástico, rejilla de ventilación arriba, el urinario de pared con la pegatina de la mosca, el
+ * nervios, suelo de plástico, rejilla de ventilación arriba, el urinario de pared, el
  * váter con su tapa, el rollo de papel y la repisa (donde pueden estar unas gafas de sol). Se pone lejos de todo
  * (bajo el estadio) y la cámara se mete dentro cuando toca.
  */
@@ -2689,11 +2664,7 @@ export class Cabin3D {
     mesh.userData.comicBent = true;
     mesh.userData.noCast = true;
     g.add(mesh);
-    // La pegatina de la mosca, dentro de la taza: en la pendiente del fondo, justo encima del líquido
-    const fly = new THREE.Mesh(new THREE.PlaneGeometry(0.06, 0.06), new THREE.MeshBasicMaterial({ map: flyTexture(), transparent: true, alphaTest: 0.4 }));
-    fly.position.set(BOWL.x + FLY.u, BOWL.liquid + 0.02, BOWL.z + FLY.w);
-    fly.rotation.x = -Math.PI / 2 + 0.55;
-    g.add(fly);
+    // (5.2.0: sin la pegatina de la mosca: solo se trata de mear dentro)
     // Las gafas de sol de Gas (en la repisa, si están)
     const gm = new Merger(false);
     for (const s of [-1, 1]) {
@@ -2717,7 +2688,7 @@ export class Cabin3D {
 /**
  * El urinario, de verdad: la cámara son los ojos de Gas dentro de la cabina, mirando a la taza. Arrastrar apunta
  * (la mira, en la pared); el chorro sale de abajo en un arco, se desvía solo y, al vaciarse, pierde fuerza y cae
- * más abajo. Lo que cae fuera salpica y hace charco. Cuenta el tiempo dentro de la taza (y en la mosca).
+ * más abajo. Lo que cae fuera salpica y hace charco. Cuenta el tiempo dentro de la taza.
  */
 export class PeeAim3D {
   private wrap = el('div', 'pee-game pee-3d');
@@ -2729,7 +2700,6 @@ export class PeeAim3D {
   private tank = 1;
   private inside = 0;
   private total = 0;
-  private onFly = 0;
   private done = false;
   private drag: { id: number; x: number; y: number } | null = null;
   private stream: THREE.Mesh;
@@ -2822,10 +2792,8 @@ export class PeeAim3D {
     const w = this.aim.y * press + -0.34 * (1 - press);
     const inBowl = (u / BOWL.ru) ** 2 + (w / BOWL.rw) ** 2 < 1;
     const onRim = !inBowl && (u / BOWL.outU) ** 2 + (w / BOWL.outW) ** 2 < 1;
-    const onFly = Math.hypot(u - FLY.u, w - FLY.w) < 0.04;
     this.total += dt;
     if (inBowl) this.inside += dt;
-    if (onFly) this.onFly += dt;
     // Dónde da: dentro (en el líquido o en la loza de dentro), en el asiento, en el depósito o en el suelo
     if (inBowl) this.hit.set(BOWL.x + u, BOWL.liquid + Math.max(0, w) * 0.4, BOWL.z + w * 0.8);
     else if (onRim) this.hit.set(BOWL.x + u, BOWL.rim + 0.03, BOWL.z + w);
@@ -2890,7 +2858,7 @@ export class PeeAim3D {
     this.stream.visible = false;
     this.reticle.visible = false;
     const q = this.total > 0 ? this.inside / this.total : 0;
-    const say = (q > 0.85 ? SIDE.pee.great : q > 0.6 ? SIDE.pee.ok : SIDE.pee.bad) + (this.onFly > 1.4 ? SIDE.pee.fly : '');
+    const say = q > 0.85 ? SIDE.pee.great : q > 0.6 ? SIDE.pee.ok : SIDE.pee.bad;
     const title = this.wrap.querySelector('.pee-title');
     if (title) title.textContent = say;
     comicWord(q > 0.85 ? '¡PERFECTO!' : q > 0.6 ? '¡UF!' : '¡UPS!', q > 0.85 ? 'perfect' : 'hit');
