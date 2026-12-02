@@ -317,7 +317,7 @@ function completa(f: ReturnType<typeof frame>, end: (l: string) => void) {
         });
         (good ? audio.pickup : audio.boo).call(audio);
         q.querySelector('.pz-gap')!.textContent = it.options[0];
-        setTimeout(() => (++i < items.length ? show() : end(`${ok} de ${items.length}. ${ok >= 7 ? 'Literal, como en el chat.' : 'Flipas lo que se olvida, ¿eh?'}`)), 1400);
+        setTimeout(() => (++i < items.length ? show() : end(`${ok} de ${items.length}. ${ok >= Math.ceil(items.length * 0.7) ? 'Literal, como en el chat.' : 'Flipas lo que se olvida, ¿eh?'}`)), 1400);
       };
       row.append(b);
     }

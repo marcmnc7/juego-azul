@@ -2698,3 +2698,5 @@ html, body { background: #000; }
 .ll .ll-guess { color: #fff8ec; }
 .ll .ll-guess:active { background: rgba(255,255,255,.12); }
 @media (max-height: 760px) { .ll-show { top: 13%; } .ll-show-card { width: 84px; } .ll-show.me .ll-show-card { width: 64px; } }
+/* 5.2.1 · Tramontana: la flecha, fija (el latido le quitaba el centrado y parecía que parpadeaba) */
+.wind-arrow { animation: none; }

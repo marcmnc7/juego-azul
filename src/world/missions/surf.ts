@@ -2,13 +2,16 @@ import * as THREE from 'three';
 import { audio } from '../../core/audio';
 import { Sky, Sun, toon, makeSea, vibrate } from '../../core/gfx';
 import { Surf } from '../../core/surfaces';
-import { stage, type Mission, type MissionCtx } from '../../core/stage';
+import { stage, type Mission, type MissionCtx, missionFov } from '../../core/stage';
 import { MARGAUX_LOOK, MARC_LOOK, castLook } from '../../data/characters';
 import { G, Merger, makePerson, animatePerson, type Person } from '../../entities/models';
 import { Particles } from '../../entities/fx';
 import { hud, livesChip, type Hud } from '../../ui/ui';
 import { disposeScene } from '../level';
 import { Show } from './show';
+
+/** (5.2.1) El plano en vertical (core/stage.ts, missionFov). */
+const PORTRAIT_FOV = 90;
 
 // Lo que nos gusta · y lo que viene: surf (rehecho: el de antes no se podía jugar en el móvil). Azul y Gas, tumbados
 // en sus tablas mar adentro.
@@ -664,6 +667,7 @@ class SurfMission implements Mission {
   // ---------------------------------------------------------------- Cada fotograma
 
   update(dtRaw: number) {
+    missionFov(this.ctx.camera, PORTRAIT_FOV);
     this.slow += (1 - this.slow) * Math.min(1, dtRaw * 2.2);
     const dt = dtRaw * this.slow;
     this.t += dt;

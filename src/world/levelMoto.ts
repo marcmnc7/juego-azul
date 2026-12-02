@@ -1247,8 +1247,8 @@ export class LevelMoto implements Level {
       if (this.windEl) {
         // De dónde sopla (la cara) y hacia dónde empuja (la flecha)
         this.windEl.textContent = this.windSide > 0 ? '🌬️ ➡️' : '⬅️ 🌬️';
-        // (y antes de cambiar, parpadea casi un segundo: avisa de que viene la racha del otro lado)
-        this.windEl.style.opacity = this.windT < 0.9 ? (Math.floor(this.windT * 8) % 2 ? '0.35' : '1') : '1';
+        // (5.2.1: fija, sin parpadear)
+        this.windEl.style.opacity = '1';
       }
       this.total += dt;
       this.badWind = against ? Math.max(0, this.badWind - dt * 3) : this.badWind + dt;

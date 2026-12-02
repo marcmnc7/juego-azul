@@ -80,6 +80,13 @@ export const FILL: { before: string; after: string; options: [string, string, st
   { before: 'Moto devuelta!!! Inexplicable la sensación de volver a coger mi', after: '', options: ['moto', 'cama', 'bici'], who: 'Gas, 4 de mayo' },
   { before: 'Muy dificil si….', after: '', options: ['Deslumbras', 'Enamoras', 'Brillas'], who: 'Gas, 25 de junio' },
   { before: 'Este perro seria increiblemente bueno en', after: '', options: ['agility', 'frisbee', 'natación'], who: 'Gas, 6 de octubre' },
+  // (5.2.1) Seis más, de Gas, sacadas del chat de WhatsApp tal cual
+  { before: 'Voy a intentar que TODO el mundo en mi entorno te llame', after: '', options: ['azul', 'guapa', 'reina'], who: 'Gas, 7 de mayo' },
+  { before: 'Eres increíble; guapa,', after: '… y extremadamente fantastica y divertida.', options: ['inteligente', 'simpática', 'elegante'], who: 'Gas, 4 de mayo' },
+  { before: 'Siempre que estés mal te', after: ', independientemente de cualquier cosa', options: ['llamaré', 'escribiré', 'abrazaré'], who: 'Gas, 15 de mayo' },
+  { before: 'Huelga de', after: 'por no estar juntos?', options: ['hambre', 'sueño', 'besos'], who: 'Gas, 8 de abril' },
+  { before: 'Brutal. Tonses ahi entre las facturas del gas aparecerá', after: '', options: ['Azul', 'Joy', 'una multa'], who: 'Gas, 6 de noviembre' },
+  { before: 'Un', after: 'de esos como si estuviera ahi vale?', options: ['abrazo', 'beso', 'achuchón'], who: 'Gas, 20 de abril' },
 ];
 
 /** El ahorcado: expresiones nuestras (tal cual, sin tildes) y una pista. (5.2.0) Las que más nos identifican. */

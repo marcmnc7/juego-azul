@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { audio } from '../../core/audio';
 import { Sky, Sun, toon, vibrate } from '../../core/gfx';
 import { Surf } from '../../core/surfaces';
-import { stage, type Mission, type MissionCtx } from '../../core/stage';
+import { stage, type Mission, type MissionCtx, missionFov } from '../../core/stage';
 import { AZUL_DIARIO, GAS_DIARIO } from '../../data/characters';
 import { MINIS } from '../../data/story';
 import { G, Merger, makePerson, makeDog, animatePerson, type Person, type Dog } from '../../entities/models';
@@ -10,6 +10,9 @@ import { hud, comicWord, missionCard, livesChip, bark, type Hud } from '../../ui
 import { Show } from './show';
 import { disposeScene } from '../level';
 import { canvasTex } from '../deco';
+
+/** (5.2.1) El plano en vertical (core/stage.ts, missionFov). */
+const PORTRAIT_FOV = 90;
 
 // Misión del capítulo 9 (octubre): Joy, campeona de agility. Primero, en el césped del parque, Gas da las
 // órdenes y Azul hace el gesto correcto (Joy obedece… o no); luego el circuito: Joy corre sola y hay que
@@ -616,6 +619,7 @@ class ParkMission implements Mission {
   }
 
   update(dtRaw: number) {
+    missionFov(this.ctx.camera, PORTRAIT_FOV);
     // (cámara lenta en los saltos limpios)
     this.slow += (1 - this.slow) * Math.min(1, dtRaw * 2.5);
     const dt = dtRaw * this.slow;

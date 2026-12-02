@@ -6,6 +6,18 @@ import type { Input } from './input';
 // dura, el bucle principal dibuja su escena en lugar de la del capítulo (que espera en pausa) y al acabar
 // todo vuelve a como estaba: la cámara, el HUD del capítulo y el control.
 
+/**
+ * (5.2.1) En vertical, el plano más abierto en los juegos que lo piden (vóley, agility, surf): con la pantalla tan
+ * estrecha del iPhone se veían con demasiado zoom. En horizontal, el de siempre.
+ */
+export function missionFov(cam: THREE.PerspectiveCamera, portraitFov: number) {
+  const want = cam.aspect < 1 ? portraitFov : 60;
+  if (cam.fov !== want) {
+    cam.fov = want;
+    cam.updateProjectionMatrix();
+  }
+}
+
 export interface Mission {
   readonly scene: THREE.Scene;
   update(dt: number): void;
