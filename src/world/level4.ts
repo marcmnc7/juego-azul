@@ -185,7 +185,7 @@ export class Level4 implements Level {
   private mpDone = false;
   /** Se ha despedido de la tertulia del Imperi (si no, no se va). */
   private saidBye = false;
-  /** (5.1.0) Tiempo en el Bar Imperi sin ir a Pins: a los 5 min, el chat de la recogida sale solo. */
+  /** (5.1.0) Tiempo sin ir a Pins desde que se despide del Imperi: a los 5 min, el chat de la recogida sale solo. */
   private pinsWait = 0;
   private byeNag = false;
   /** En el jardín: el susto de la luz a medio camino (sin que haya hecho ruido). */
@@ -1763,8 +1763,9 @@ export class Level4 implements Level {
   private updatePickup(dt: number) {
     const pp = this.player.root.position;
     const atPins = Math.hypot(pp.x - PINS.x, pp.z - PINS.z) < 2.4;
-    // (5.1.0) Si lleva 5 minutos sin ir a Pins, el chat sale solo: un fundido y ella ya está allí, esperando
-    if (!this.pickedUp && !this.busy && this.carT === 0) {
+    // (5.1.0) Si lleva 5 minutos sin ir a Pins después de despedirse de los del Imperi, el chat sale solo: un fundido
+    // y ella ya está allí, esperando (antes de hablar con ellos no cuenta)
+    if (this.saidBye && !this.pickedUp && !this.busy && this.carT === 0) {
       this.pinsWait += dt;
       if (this.pinsWait > 300 && !atPins) {
         this.pinsWait = -1e9;
@@ -1773,7 +1774,6 @@ export class Level4 implements Level {
         this.input.reset();
         this.hud.setAction(null);
         fadeFlash(() => {
-          this.saidBye = true;
           this.player.root.position.set(PINS.x, 0, PINS.z);
           this.walker.facing = this.walker.yaw = Math.atan2(CAR_FAR_X - PINS.x, PINS_LANE - PINS.z);
           this.player.root.rotation.y = this.walker.facing;

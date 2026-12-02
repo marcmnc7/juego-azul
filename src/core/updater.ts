@@ -21,6 +21,7 @@ let latest: Latest | null = null;
 let ready = false; // hay una versión nueva descargada esperando
 let applying = false;
 let checking: Promise<void> | null = null;
+let checkId: object | null = null;
 let stuckTimer = 0;
 let isSafe: () => boolean = () => true;
 let announce: (msg: string) => void = () => {};
@@ -29,7 +30,9 @@ let announce: (msg: string) => void = () => {};
 // nueva: así nunca empieza a jugar con la vieja. Sin conexión, se quita en unos segundos y se juega con la que hay.
 let lockEl: HTMLElement | null = null;
 let lockTimer = 0;
+let lockSince = 0;
 function lock(msg: string) {
+  if (!lockEl) lockSince = Date.now();
   if (!lockEl) {
     lockEl = document.createElement('div');
     lockEl.className = 'upd-lock';
@@ -40,8 +43,25 @@ function lock(msg: string) {
   }
   lockEl.innerHTML = `<div><div style="font-size:34px;margin-bottom:10px;animation:updSpin 1.2s linear infinite;display:inline-block">✨</div><div>${msg}</div></div><style>@keyframes updSpin{to{transform:rotate(360deg)}}</style>`;
   clearTimeout(lockTimer);
-  // (pase lo que pase, nunca se queda bloqueada más de un minuto)
-  lockTimer = window.setTimeout(unlock, 60000);
+  lockTimer = window.setTimeout(lockTimeout, 20000);
+}
+/** (pase lo que pase, nunca se queda bloqueada para siempre: mientras se descarga, hasta 4 minutos; si no, 20 s) */
+function lockTimeout() {
+  if (!lockEl) return;
+  if ((reg?.installing || ready || applying) && Date.now() - lockSince < 240000) return void (lockTimer = window.setTimeout(lockTimeout, 5000));
+  unlock();
+}
+/** Hay una versión más nueva que la que está funcionando (por número: un version.json viejo de la caché de internet no
+ *  hace «actualizar» hacia atrás). */
+function isNewer(v: string) {
+  const a = Number(v), b = Number(BUILD);
+  return Number.isFinite(a) && Number.isFinite(b) ? a > b : v !== BUILD;
+}
+/** Volver a la app (o abrirla): si no está en mitad de un capítulo, bloqueada mientras se mira. */
+function onReturn() {
+  if (isSafe() && !applying) lock(ready ? 'Actualizando el juego…' : 'Comprobando actualizaciones…');
+  if (ready) return tryApply();
+  void check(true);
 }
 function unlock() {
   clearTimeout(lockTimer);
@@ -91,38 +111,40 @@ export function initUpdater(opts: { safe: () => boolean; toast: (msg: string) =>
     location.reload();
   });
   // (al volver a la app: si no está en mitad de un capítulo, también se bloquea mientras mira)
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState !== 'visible') return;
-    if (isSafe() && !applying) lock('Comprobando actualizaciones…');
-    void check();
-  });
+  document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && onReturn());
+  // (Safari a veces la devuelve tal cual estaba, de su caché de páginas, sin «visibilitychange»)
+  window.addEventListener('pageshow', (e) => e.persisted && onReturn());
   window.addEventListener('online', () => void check());
   setInterval(() => document.visibilityState === 'visible' && void check(), 30 * 60 * 1000);
 }
 
 /** Mira en internet si hay algo más nuevo (y si lo hay, que se descargue). */
-export function check(): Promise<void> {
-  if (checking) return checking;
+export function check(fresh = false): Promise<void> {
+  // (una comprobación que se quedó a medias al irse de la app no vale: el móvil la congela y puede no volver nunca)
+  if (checking && !fresh) return checking;
+  const mine = {};
+  checkId = mine;
   checking = (async () => {
     try {
       // (sin respuesta en 8 s, como sin conexión: se juega con la que hay)
       const ctl = new AbortController();
       const to = setTimeout(() => ctl.abort(), 8000);
       const r = await fetch(`version.json?t=${Date.now()}`, { cache: 'no-store', signal: ctl.signal }).finally(() => clearTimeout(to));
+      if (checkId !== mine) return;
       if (!r.ok) return unlock();
       latest = (await r.json()) as Latest;
       emit();
-      if (latest.version === BUILD || !reg) return unlock();
+      if (!isNewer(latest.version) || !reg) return unlock();
       // Hay una más nueva: que el navegador la busque (con sw.js también sin caché). Bloqueada hasta que se aplique
-      if (lockEl) lock('Descargando la versión nueva…');
+      if (lockEl) lock(ready ? 'Actualizando el juego…' : 'Descargando la versión nueva…');
       if (ready) return tryApply();
       await reg.update().catch(() => {});
       watchStuck();
     } catch {
       /* sin conexión: ya se mirará */
-      unlock();
+      if (checkId === mine) unlock();
     } finally {
-      checking = null;
+      if (checkId === mine) checking = null;
     }
   })();
   return checking;
@@ -132,7 +154,7 @@ export function check(): Promise<void> {
 function watchStuck() {
   clearTimeout(stuckTimer);
   stuckTimer = window.setTimeout(() => {
-    if (!latest || latest.version === BUILD || ready || applying) return;
+    if (!latest || !isNewer(latest.version) || ready || applying) return;
     if (reg?.installing) return watchStuck();
     // (5.1.0) El plan B, una sola vez por versión: si ni así llega, que juegue con la que tiene (sin recargar en bucle)
     let tried = false;
@@ -151,7 +173,8 @@ export function tryApply() {
   if (!ready || applying || !isSafe() || !reg?.waiting) return;
   applying = true;
   backupSave();
-  announce('✨ Hay novedades. Un segundo…');
+  if (lockEl) lock('Actualizando el juego…');
+  else announce('✨ Hay novedades. Un segundo…');
   const w = reg.waiting;
   setTimeout(() => w.postMessage('skip'), 1200);
   // (si por lo que sea no llega a recargar sola, se recarga igual)
@@ -168,7 +191,8 @@ export async function hardRefresh() {
   } catch {
     /* sin sessionStorage */
   }
-  announce('✨ Actualizando el juego…');
+  if (lockEl) lock('Actualizando el juego…');
+  else announce('✨ Actualizando el juego…');
   try {
     const regs = await navigator.serviceWorker.getRegistrations();
     await Promise.all(regs.map((r) => r.unregister()));
